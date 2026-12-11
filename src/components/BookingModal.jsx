@@ -6,6 +6,11 @@ import { getTreatmentAssignedStaff } from '../lib/rbacUtils';
 import { encodeSessionNotes, getClinicLocations, getSessionLocationMeta } from '../lib/sessionLocationUtils';
 import { getClinicSectorConfig } from '../lib/sectorUtils';
 
+function maskFullName(name) {
+  if (!name) return '';
+  return String(name).trim().split(/\s+/).map(p => p[0] + '***').join(' ');
+}
+
 export default function BookingModal({ clinic, slot, treatments, staff = [], defaultTherapistId = '', onClose, onSuccess }) {
   const sector = getClinicSectorConfig(clinic);
   const availableLocations = getClinicLocations(clinic);
@@ -41,9 +46,9 @@ export default function BookingModal({ clinic, slot, treatments, staff = [], def
         .maybeSingle()
         .then(({ data }) => {
           if (data) {
+            // KVKK: telefon numarasını yazan herkese kayıtlı kişinin tam adını gösterme / forma doldurma.
             setIsNewPatient(false);
-            setCheckedPatientName(data.full_name);
-            setForm(prev => ({ ...prev, full_name: data.full_name }));
+            setCheckedPatientName(maskFullName(data.full_name));
           } else {
             setIsNewPatient(true);
             setCheckedPatientName('');
@@ -112,7 +117,9 @@ export default function BookingModal({ clinic, slot, treatments, staff = [], def
             full_name: form.full_name.trim(),
             phone: cleaned,
             total_sessions: 10,
-            clinic_id: clinic?.id,
+            // patients tablosunda clinic_id kolonu yok (canlı şema); işletme bağı, yönetim
+            // panelindeki tenantIsolation.js ile aynı [CID:...] etiketiyle kurulur.
+            notes: clinic?.id ? `[CID:${clinic.id}]` : null,
             complaint: form.notes || null,
             created_at: new Date().toISOString()
           }])

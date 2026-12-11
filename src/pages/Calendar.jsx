@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { getSessionLocation, getSessionLocationMeta } from '../lib/sessionLocationUtils';
 import { getClinicSectorConfig, buildDirectWhatsAppUrl } from '../lib/sectorUtils';
+import { loadClinicScope, activityFilter, localDateString } from '../lib/clinicScope';
 
 export default function Calendar({ clinic, onSuccess, onBack }) {
   const sector = getClinicSectorConfig(clinic);
@@ -29,16 +30,32 @@ export default function Calendar({ clinic, onSuccess, onBack }) {
   const fetchData = async (isRefresh = false) => {
     if (isRefresh) setRefreshing(true);
     try {
-      let sQuery = supabase.from('sessions').select('*');
-      let rQuery = supabase.from('session_requests').select('*');
-      let tQuery = supabase.from('treatments').select('*').order('created_at', { ascending: true });
-      let staffQuery = supabase.from('staff').select('*').eq('is_active', true).order('created_at', { ascending: true });
+      // Yalnızca bu işletmenin personeli/hizmetleri ve doluluk bilgisi çekilir.
+      // Seans/talep için hasta bilgisi içeren kolonlar (patient_id, notes) istenmez.
+      const scope = await loadClinicScope(clinic);
+      const filter = activityFilter(scope);
+      const since = new Date();
+      since.setDate(since.getDate() - 7);
+      const sinceStr = localDateString(since);
 
-      const [sRes, rRes, tRes, staffRes] = await Promise.all([sQuery, rQuery, tQuery, staffQuery]);
+      let sRes = { data: [] };
+      let rRes = { data: [] };
+      if (filter) {
+        [sRes, rRes] = await Promise.all([
+          supabase.from('sessions')
+            .select('id, session_date, session_time, therapist_id, treatment_id, status')
+            .or(filter)
+            .gte('session_date', sinceStr),
+          supabase.from('session_requests')
+            .select('id, requested_date, requested_time, therapist_id, treatment_id, status')
+            .or(filter)
+            .gte('requested_date', sinceStr)
+        ]);
+      }
       setSessions(sRes.data || []);
       setSessionRequests(rRes.data || []);
-      setTreatments(tRes.data || []);
-      setStaff(staffRes.data || []);
+      setTreatments(scope.treatments);
+      setStaff(scope.staff);
     } catch (err) {
       console.error('Takvim verisi yüklenirken hata:', err);
     } finally {
@@ -408,21 +425,36 @@ function LookupModal({ clinic, sector, onClose }) {
         return;
       }
 
+      // Geçmiş yalnızca BU işletmeye ait kayıtlardan gösterilir.
+      const lookupFilter = activityFilter(await loadClinicScope(clinic));
+      if (!lookupFilter) {
+        setResults({ patient: null, items: [], stats: null });
+        return;
+      }
+
       const [sRes, rRes] = await Promise.all([
         supabase
           .from('sessions')
           .select('id, session_date, session_time, status, notes, treatment:treatments(name), therapist:staff(full_name)')
           .eq('patient_id', patient.id)
+          .or(lookupFilter)
           .order('session_date', { ascending: false }),
         supabase
           .from('session_requests')
           .select('id, requested_date, requested_time, status, notes, rejection_reason, treatment:treatments(name), therapist:staff(full_name)')
           .eq('patient_id', patient.id)
+          .or(lookupFilter)
           .order('created_at', { ascending: false })
       ]);
 
       const allSessions = sRes.data || [];
       const allRequests = rRes.data || [];
+
+      // Bu işletmede hiç kaydı yoksa, başka işletmede kayıtlı olduğunu da belli etme.
+      if (allSessions.length === 0 && allRequests.length === 0) {
+        setResults({ patient: null, items: [], stats: null });
+        return;
+      }
 
       const totalPlanned = Number(patient.total_sessions) > 0 ? Number(patient.total_sessions) : 10;
       const completedSessions = allSessions.filter(s => s.status === 'tamamlandi').length;

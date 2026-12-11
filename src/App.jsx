@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { supabase } from './lib/supabase';
+import { PUBLIC_CLINIC_COLUMNS } from './lib/clinicScope';
 import Home from './pages/Home';
 import Calendar from './pages/Calendar';
 import Success from './pages/Success';
@@ -35,7 +36,7 @@ export default function App() {
         if (clinicSlug) {
           const { data, error } = await supabase
             .from('clinics')
-            .select('*')
+            .select(PUBLIC_CLINIC_COLUMNS)
             .eq('slug', clinicSlug.trim().toLowerCase())
             .maybeSingle();
 
@@ -49,7 +50,7 @@ export default function App() {
         // Eğer doğrudan slug yoksa varsayılan ilk aktif kliniği al
         const { data: defaultClinic } = await supabase
           .from('clinics')
-          .select('*')
+          .select(PUBLIC_CLINIC_COLUMNS)
           .eq('status', 'aktif')
           .limit(1)
           .maybeSingle();

@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { supabase } from '../lib/supabase';
+import { PUBLIC_CLINIC_COLUMNS } from '../lib/clinicScope';
 import { TURKEY_CITIES } from '../lib/turkeyCities';
 import { 
   Activity, Clock, CheckCircle, Star, Phone, MapPin, Search, Building2, Calendar, 
@@ -126,7 +127,7 @@ export default function Home({ clinic, onSelectClinic, onDirectCalendar }) {
     try {
       const { data, error } = await supabase
         .from('clinics')
-        .select('*')
+        .select(PUBLIC_CLINIC_COLUMNS)
         .eq('status', 'aktif')
         .order('name', { ascending: true });
 
