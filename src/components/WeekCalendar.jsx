@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react';
-import { ChevronLeft, ChevronRight, Info } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { getClinicSchedule, isBreakSlot, isDayWorkingHour, getDynamicHours } from '../lib/scheduleUtils';
 
 
@@ -91,144 +91,96 @@ export default function WeekCalendar({ sessions = [], sessionRequests = [], onSl
     : `${MONTHS[weekStart.getMonth()]} – ${MONTHS[weekEnd.getMonth()]} ${weekEnd.getFullYear()}`;
 
   return (
-    <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-      {/* Calendar Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between px-6 py-4 border-b border-slate-200">
+    <div className="bg-white rounded-2xl border border-gray-200 overflow-hidden">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-5 py-4 border-b border-gray-200">
         <div>
-          <span className="text-[11px] font-bold text-slate-500 uppercase tracking-widest block mb-1">
-            Seans Takvimi
-          </span>
-          <h3 className="text-xl font-black text-slate-900 tracking-tight">
-            {title}
-          </h3>
+          <h3 className="text-[18px] font-semibold text-gray-900">{title}</h3>
+          <p className="text-[13px] text-gray-500 mt-0.5">Uygun bir saate dokunun, bilgilerinizi bırakın.</p>
         </div>
-        
-        <div className="flex items-center gap-2 mt-4 sm:mt-0">
+
+        <div className="flex items-center gap-2">
           <button
+            type="button"
             onClick={goToday}
-            className="px-3 py-1.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-[12px] font-bold text-slate-700 transition-colors shadow-2xs cursor-pointer"
+            className="h-9 px-3 rounded-lg border border-gray-200 hover:bg-gray-50 text-[13px] font-medium text-gray-700 transition-colors cursor-pointer"
           >
-            Bugün
+            Bu hafta
           </button>
-          <div className="flex items-center rounded-xl border border-slate-200 p-0.5 bg-slate-50 shadow-2xs">
-            <button
-              onClick={prevWeek}
-              className="w-8 h-8 rounded-lg hover:bg-white text-slate-600 flex items-center justify-center transition-colors cursor-pointer"
-              title="Önceki Hafta"
-            >
-              <ChevronLeft size={18} strokeWidth={2.5} />
+          <div className="flex items-center rounded-lg border border-gray-200">
+            <button type="button" onClick={prevWeek} aria-label="Önceki hafta" className="w-9 h-9 rounded-l-lg hover:bg-gray-50 text-gray-600 flex items-center justify-center cursor-pointer">
+              <ChevronLeft size={17} />
             </button>
-            <button
-              onClick={nextWeek}
-              className="w-8 h-8 rounded-lg hover:bg-white text-slate-600 flex items-center justify-center transition-colors cursor-pointer"
-              title="Sonraki Hafta"
-            >
-              <ChevronRight size={18} strokeWidth={2.5} />
+            <span className="w-px h-5 bg-gray-200" />
+            <button type="button" onClick={nextWeek} aria-label="Sonraki hafta" className="w-9 h-9 rounded-r-lg hover:bg-gray-50 text-gray-600 flex items-center justify-center cursor-pointer">
+              <ChevronRight size={17} />
             </button>
           </div>
         </div>
       </div>
 
-      {/* Legend */}
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-2 px-6 py-3 bg-slate-50/70 border-b border-slate-200 text-[12px] text-slate-600 font-medium">
-        <div className="flex items-center gap-2">
-          <div className="w-3 h-3 rounded-full bg-emerald-500 shadow-xs"></div>
-          <span className="text-slate-800 font-semibold">Müsait</span>
-        </div>
-        <div className="flex items-center gap-2">
-          <div className="w-3 h-3 rounded-full bg-amber-400 shadow-xs"></div>
-          <span>Onay Bekliyor</span>
-        </div>
-        <div className="flex items-center gap-2">
-          <div className="w-3 h-3 rounded-full bg-slate-300 shadow-xs"></div>
-          <span>Dolu</span>
-        </div>
-        <div className="flex items-center gap-2 ml-auto text-slate-400 text-[11px]">
-          <Info size={14} />
-          <span>Randevu almak için yeşil kutulara tıklayın</span>
-        </div>
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 px-5 py-2.5 border-b border-gray-100 text-[12px] text-gray-500">
+        <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-sm border border-emerald-500 bg-emerald-50" />Boş</span>
+        <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-sm bg-amber-100 border border-amber-200" />Talep var</span>
+        <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-sm bg-gray-200" />Dolu</span>
       </div>
 
-      {/* Calendar Grid */}
       <div className="overflow-x-auto">
-        <div className="min-w-[700px]">
-          {/* Day headers */}
-          <div className="grid grid-cols-[70px_repeat(7,1fr)] border-b border-slate-200">
-            <div className="bg-slate-50/50"></div>
+        <div className="min-w-[680px]">
+          <div className="grid grid-cols-[60px_repeat(7,1fr)] border-b border-gray-200">
+            <div />
             {days.map((day, i) => {
               const isToday = toDateStr(day) === today;
               return (
-                <div key={i} className={`py-3.5 text-center border-l border-slate-200 flex flex-col items-center justify-center ${isToday ? 'bg-slate-50' : 'bg-white'}`}>
-                  <span className={`text-[11px] font-bold uppercase tracking-wider mb-1 ${isToday ? 'text-slate-900 font-black' : 'text-slate-400'}`}>
-                    {DAY_NAMES[i]}
-                  </span>
-                  <div className={`w-8 h-8 flex items-center justify-center rounded-full text-[15px] font-bold ${isToday ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-800'}`}>
+                <div key={i} className="py-3 text-center border-l border-gray-100">
+                  <span className={`block text-[12px] ${isToday ? 'text-emerald-700 font-medium' : 'text-gray-500'}`}>{DAY_NAMES[i]}</span>
+                  <span className={`mt-1 mx-auto w-8 h-8 flex items-center justify-center rounded-full text-[15px] font-medium ${isToday ? 'bg-emerald-700 text-white' : 'text-gray-800'}`}>
                     {day.getDate()}
-                  </div>
+                  </span>
                 </div>
               );
             })}
           </div>
 
-          {/* Slots */}
-          <div className="bg-slate-50/20">
-            {hours.map(hour => (
-              <div
-                key={hour}
-                className="grid grid-cols-[70px_repeat(7,1fr)] border-b border-slate-200 last:border-0"
-              >
-                {/* Time label */}
-                <div className="flex items-center justify-center py-3 bg-white border-r border-slate-200">
-                  <span className="text-[12px] font-bold text-slate-400 font-mono">{hour}</span>
-                </div>
+          <div>
+            {hours.map((hour) => (
+              <div key={hour} className="grid grid-cols-[60px_repeat(7,1fr)] border-b border-gray-100 last:border-0">
+                <div className="flex items-center justify-center text-[12px] text-gray-400 tabular-nums">{hour}</div>
 
-                {/* Cells */}
                 {days.map((day, i) => {
                   const dateStr = toDateStr(day);
                   const status = getSlotStatus(dateStr, hour, DAY_NAMES[i], bookedSet, pendingSet, isPast, clinicSchedule);
-                  const isToday = dateStr === today;
-                  
-                  let cellClass = "relative border-r-2 border-gray-300 last:border-r-0 transition-all duration-200 h-[46px] group";
-                  let content = null;
+                  const base = 'h-11 border-l border-gray-100 p-1';
 
-                  if (status === 'past') {
-                    cellClass += " bg-gray-50/80";
-                  } else if (status === 'booked') {
-                    cellClass += " bg-rose-50";
-                    content = <div className="absolute inset-1 rounded-md border border-rose-100 flex items-center justify-center"><span className="text-[11px] font-bold text-rose-400 uppercase tracking-wide">Dolu</span></div>;
-                  } else if (status === 'pending') {
-                    cellClass += " bg-orange-50";
-                    content = <div className="absolute inset-1 rounded-md border border-orange-100 flex items-center justify-center"><span className="text-[11px] font-bold text-orange-400 uppercase tracking-wide">Talep</span></div>;
-                  } else if (status === 'break') {
-                    // Mola saatinde kullanıcıya mola yazısı gösterilmez, sadece seçilemez kilitli alan kalır
-                    cellClass += " bg-gray-100/50 cursor-not-allowed";
-                    content = null;
-                  } else if (status === 'closed') {
-                    cellClass += " bg-gray-100/60 cursor-not-allowed";
-                    content = (
-                      <div className="absolute inset-1 rounded-md flex items-center justify-center select-none">
-                        <span className="text-[10px] font-bold text-gray-400 tracking-wider uppercase">KAPALI</span>
-                      </div>
-                    );
-                  } else if (status === 'free') {
-                    cellClass += ` cursor-pointer ${isToday ? 'bg-emerald-50' : ''}`;
-                    content = (
-                      <div className="absolute inset-[1.5px] rounded-md border-[1.5px] border-emerald-600 bg-emerald-500 group-hover:bg-emerald-600 transition-all flex items-center justify-center shadow-sm group-hover:shadow-md group-hover:shadow-emerald-500/40 z-10">
-                        <span className="text-white text-[10px] font-bold tracking-wide group-hover:hidden">MÜSAİT</span>
-                        <span className="text-white text-[11px] font-bold tracking-wider hidden group-hover:block">+ RANDEVU</span>
+                  if (status === 'free') {
+                    return (
+                      <div key={i} className={base}>
+                        <button
+                          type="button"
+                          onClick={() => onSlotClick({ date: dateStr, time: hour })}
+                          aria-label={`${day.getDate()} ${MONTHS[day.getMonth()]} ${DAY_NAMES[i]} saat ${hour} boş, randevu iste`}
+                          className="w-full h-full rounded-md border border-emerald-500/70 bg-emerald-50 text-emerald-800 text-[12px] font-medium tabular-nums hover:bg-emerald-600 hover:text-white hover:border-emerald-600 transition-colors cursor-pointer"
+                        >
+                          {hour}
+                        </button>
                       </div>
                     );
                   }
-
-                  return (
-                    <div
-                      key={i}
-                      className={cellClass}
-                      onClick={() => status === 'free' && onSlotClick({ date: dateStr, time: hour })}
-                    >
-                      {content}
-                    </div>
-                  );
+                  if (status === 'pending') {
+                    return (
+                      <div key={i} className={base}>
+                        <div className="w-full h-full rounded-md bg-amber-50 border border-amber-200 flex items-center justify-center text-[11px] text-amber-700">Talep var</div>
+                      </div>
+                    );
+                  }
+                  if (status === 'booked') {
+                    return (
+                      <div key={i} className={base}>
+                        <div className="w-full h-full rounded-md bg-gray-100 flex items-center justify-center text-[11px] text-gray-400">Dolu</div>
+                      </div>
+                    );
+                  }
+                  // geçmiş, mola veya kapalı: boş bırak
+                  return <div key={i} className={`${base} bg-gray-50/70`} aria-hidden="true" />;
                 })}
               </div>
             ))}

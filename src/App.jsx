@@ -126,11 +126,7 @@ export default function App() {
   return (
     <>
       <OfflineBanner />
-      <Home
-        clinic={clinic}
-        onSelectClinic={handleSelectClinic}
-        onDirectCalendar={() => setPage('calendar')}
-      />
+      <Home onSelectClinic={handleSelectClinic} />
     </>
   );
 }

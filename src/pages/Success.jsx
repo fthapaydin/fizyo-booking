@@ -11,7 +11,7 @@ export default function Success({ bookingInfo, onBack }) {
   });
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-emerald-50/40 flex items-center justify-center p-4">
+    <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
       <div className="w-full max-w-md">
 
         {/* Success Card */}
@@ -29,7 +29,7 @@ export default function Success({ bookingInfo, onBack }) {
 
           {/* Booking details */}
           <div className="p-6 space-y-3">
-            <h2 className="text-[12px] font-bold text-gray-400 uppercase tracking-wider mb-4">
+            <h2 className="text-[12px] font-bold text-gray-400 tracking-wider mb-4">
               Talep Özeti
             </h2>
 
@@ -84,7 +84,7 @@ export default function Success({ bookingInfo, onBack }) {
             {bookingInfo?.location_type && (
               <div className="flex items-center gap-3 p-3 bg-gray-50 rounded-xl">
                 <div className="w-8 h-8 bg-purple-100 rounded-lg flex items-center justify-center shrink-0 text-base">
-                  {bookingInfo.location_type === 'evde' ? '🏠' : bookingInfo.location_type === 'uzaktan' ? '💻' : '🏥'}
+                  {bookingInfo.location_type === 'evde' ? '' : bookingInfo.location_type === 'uzaktan' ? '' : ''}
                 </div>
                 <div>
                   <p className="text-[11px] text-gray-400 font-medium">Hizmet Yeri Tercihi</p>
@@ -100,7 +100,7 @@ export default function Success({ bookingInfo, onBack }) {
           {/* Info box */}
           <div className="mx-6 mb-6 bg-amber-50 border border-amber-200/80 rounded-2xl px-4 py-3">
             <p className="text-[12px] text-amber-800 leading-relaxed font-medium">
-              ⏳ Randevu talebiniz {sector.businessSingular.toLowerCase()}imiz tarafından incelendikten sonra onaylanacak ve telefonunuza bilgilendirme iletilecektir.
+              Randevu talebiniz {sector.businessSingular.toLowerCase()}imiz tarafından incelendikten sonra onaylanacak ve telefonunuza bilgilendirme iletilecektir.
             </p>
           </div>
 

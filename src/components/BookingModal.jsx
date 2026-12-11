@@ -79,12 +79,12 @@ export default function BookingModal({ clinic, slot, treatments, staff = [], def
     }
 
     if (!form.treatment_id) {
-      setError(`Lütfen bir ${sector.serviceSingular.toLowerCase()} seçiniz.`);
+      setError(`Lütfen bir ${sector.serviceSingular.toLocaleLowerCase('tr-TR')} seçiniz.`);
       return;
     }
 
     if (staff.length > 1 && !form.therapist_id) {
-      setError(`Lütfen ${sector.staffSingular.toLowerCase()} seçiniz.`);
+      setError(`Lütfen ${sector.staffSingular.toLocaleLowerCase('tr-TR')} seçiniz.`);
       return;
     }
 
@@ -93,7 +93,7 @@ export default function BookingModal({ clinic, slot, treatments, staff = [], def
       // 1. Mola saati kontrolü (kullanıcıya erken geri bildirim; asıl kontroller sunucuda)
       const clinicSchedule = getClinicSchedule(clinic);
       if (isBreakSlot(slot.time, clinicSchedule)) {
-        setError(`Seçtiğiniz saat ${sector.businessSingular.toLowerCase()}mizin mola / öğle arası vaktidir. Lütfen başka bir saat seçiniz.`);
+        setError(`Seçtiğiniz saat mola saatine denk geliyor. Lütfen başka bir saat seçiniz.`);
         setSubmitting(false);
         return;
       }
@@ -144,8 +144,8 @@ export default function BookingModal({ clinic, slot, treatments, staff = [], def
   });
 
   const quickTags = sector.quickTags || [
-    '🦴 Bel / Fıtık', '💆‍♂️ Boyun Ağrısı', '🦵 Diz & Menisküs', 
-    '🏃 Omuz / Kol', '📐 Postür & Skolyoz', '✨ Genel Kontrol'
+    'Bel / Fıtık', 'Boyun Ağrısı', 'Diz & Menisküs', 
+    'Omuz / Kol', 'Postür & Skolyoz', 'Genel Kontrol'
   ];
 
   return (
@@ -157,7 +157,7 @@ export default function BookingModal({ clinic, slot, treatments, staff = [], def
       />
 
       {/* Modal Card */}
-      <div className="relative bg-white rounded-3xl shadow-2xl max-w-md w-full p-6 md:p-8 z-10 animate-in zoom-in-95 duration-200 border border-gray-100 max-h-[90vh] overflow-y-auto font-[Inter]">
+      <div className="relative bg-white rounded-3xl shadow-2xl max-w-md w-full p-6 md:p-8 z-10 animate-in zoom-in-95 duration-200 border border-gray-100 max-h-[90vh] overflow-y-auto">
         
         {/* Close Button */}
         <button
@@ -172,7 +172,7 @@ export default function BookingModal({ clinic, slot, treatments, staff = [], def
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 text-slate-700 text-[12px] font-medium mb-2">
             <span>{formattedDate} • {slot.time}</span>
           </div>
-          <h2 className="text-xl font-bold text-gray-900">Randevu Talebi Oluştur</h2>
+          <h2 className="text-[18px] font-semibold text-gray-900">Randevu talebi</h2>
           <p className="text-[13px] text-gray-500 mt-0.5">
             Müsait seans saatine adınıza randevu talebi iletin.
           </p>
@@ -191,7 +191,7 @@ export default function BookingModal({ clinic, slot, treatments, staff = [], def
           
           {/* Telefon Numarası */}
           <div>
-            <label className="block text-[12px] font-semibold text-gray-700 mb-1.5">
+            <label className="block text-[13px] font-medium text-gray-700 mb-1.5">
               Cep Telefonu Numaranız <span className="text-red-500">*</span>
             </label>
             <div className="relative">
@@ -202,7 +202,7 @@ export default function BookingModal({ clinic, slot, treatments, staff = [], def
                 placeholder="05XXXXXXXXX"
                 value={form.phone}
                 onChange={handlePhone}
-                className="w-full h-11 pl-10 pr-3.5 rounded-xl border border-gray-200 text-[13px] text-gray-800 placeholder:text-gray-400 focus:outline-none focus:border-slate-800 focus:ring-1 focus:ring-slate-800 transition-all font-mono"
+                className="w-full h-11 pl-10 pr-3.5 rounded-xl border border-gray-200 text-[13px] text-gray-800 placeholder:text-gray-400 focus:outline-none focus:border-emerald-500 focus:ring-3 focus:ring-emerald-100 transition-all font-mono"
               />
             </div>
 
@@ -228,7 +228,7 @@ export default function BookingModal({ clinic, slot, treatments, staff = [], def
           {/* Yeni Danışan / Hasta İse Ad Soyad Alanı */}
           {isNewPatient && (
             <div className="animate-in fade-in slide-in-from-top-2 duration-150">
-              <label className="block text-[12px] font-semibold text-gray-700 mb-1.5">
+              <label className="block text-[13px] font-medium text-gray-700 mb-1.5">
                 Adınız ve Soyadınız <span className="text-red-500">*</span>
               </label>
               <div className="relative">
@@ -239,7 +239,7 @@ export default function BookingModal({ clinic, slot, treatments, staff = [], def
                   placeholder="Örn: Ahmet Yılmaz"
                   value={form.full_name}
                   onChange={e => set('full_name', e.target.value)}
-                  className="w-full h-11 pl-10 pr-3.5 rounded-xl border border-blue-300 text-[13px] text-gray-800 placeholder:text-gray-400 focus:outline-none focus:border-slate-800 focus:ring-1 focus:ring-slate-800 transition-all bg-blue-50/20"
+                  className="w-full h-11 pl-10 pr-3.5 rounded-xl border border-blue-300 text-[13px] text-gray-800 placeholder:text-gray-400 focus:outline-none focus:border-emerald-500 focus:ring-3 focus:ring-emerald-100 transition-all bg-blue-50/20"
                 />
               </div>
             </div>
@@ -247,8 +247,8 @@ export default function BookingModal({ clinic, slot, treatments, staff = [], def
 
           {/* Tedavi / Hizmet / Ders Seçimi */}
           <div>
-            <label className="block text-[12px] font-semibold text-gray-700 mb-1.5">
-              {sector.serviceSingular} / Hizmet Seçin <span className="text-red-500">*</span>
+            <label className="block text-[13px] font-medium text-gray-700 mb-1.5">
+              {sector.serviceSingular} <span className="text-red-500">*</span>
             </label>
             <div className="relative">
               <Stethoscope size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
@@ -268,7 +268,7 @@ export default function BookingModal({ clinic, slot, treatments, staff = [], def
                   }
                   setForm(prev => ({ ...prev, treatment_id: newTrId, therapist_id: newThId }));
                 }}
-                className="w-full h-11 pl-10 pr-3.5 rounded-xl border border-gray-200 text-[13px] text-gray-800 focus:outline-none focus:border-slate-800 focus:ring-1 focus:ring-slate-800 transition-all bg-white appearance-none cursor-pointer"
+                className="w-full h-11 pl-10 pr-3.5 rounded-xl border border-gray-200 text-[13px] text-gray-800 focus:outline-none focus:border-emerald-500 focus:ring-3 focus:ring-emerald-100 transition-all bg-white appearance-none cursor-pointer"
               >
                 <option value="">Seçiniz...</option>
                 {treatments.map(t => (
@@ -283,8 +283,8 @@ export default function BookingModal({ clinic, slot, treatments, staff = [], def
           {/* Uzman / Eğitmen Tercihi */}
           {staff.length > 0 && (
             <div>
-              <label className="block text-[12px] font-semibold text-gray-700 mb-1.5">
-                {sector.staffSingular} {staff.length > 1 ? <span className="text-red-500">*</span> : '(İsteğe Bağlı)'}
+              <label className="block text-[13px] font-medium text-gray-700 mb-1.5">
+                {sector.staffSingular} {staff.length > 1 ? <span className="text-red-500">*</span> : '(isteğe bağlı)'}
               </label>
               <div className="relative">
                 <UserCheck size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
@@ -292,9 +292,9 @@ export default function BookingModal({ clinic, slot, treatments, staff = [], def
                   required={staff.length > 1}
                   value={form.therapist_id}
                   onChange={e => set('therapist_id', e.target.value)}
-                  className="w-full h-11 pl-10 pr-3.5 rounded-xl border border-gray-200 text-[13px] text-gray-800 focus:outline-none focus:border-slate-800 focus:ring-1 focus:ring-slate-800 transition-all bg-white appearance-none cursor-pointer"
+                  className="w-full h-11 pl-10 pr-3.5 rounded-xl border border-gray-200 text-[13px] text-gray-800 focus:outline-none focus:border-emerald-500 focus:ring-3 focus:ring-emerald-100 transition-all bg-white appearance-none cursor-pointer"
                 >
-                  <option value="">{staff.length > 1 ? `${sector.staffSingular} seçiniz *` : `Fark Etmez / İlk Müsait ${sector.staffSingular}`}</option>
+                  <option value="">{staff.length > 1 ? `${sector.staffSingular} seçiniz *` : 'Fark etmez'}</option>
                   {(form.treatment_id ? (() => {
                     const tr = treatments.find(t => t.id === form.treatment_id);
                     const assignedIds = getTreatmentAssignedStaff(tr, clinic);
@@ -316,7 +316,7 @@ export default function BookingModal({ clinic, slot, treatments, staff = [], def
           {/* Hizmet Yeri Tercihi */}
           {availableLocations.length > 1 && (
             <div>
-              <label className="block text-[12px] font-semibold text-gray-700 mb-1.5">
+              <label className="block text-[13px] font-medium text-gray-700 mb-1.5">
                 Hizmet Yeri Tercihi
               </label>
               <div className={`grid gap-2 ${availableLocations.length <= 2 ? 'grid-cols-2' : 'grid-cols-2 sm:grid-cols-3'}`}>
@@ -329,7 +329,7 @@ export default function BookingModal({ clinic, slot, treatments, staff = [], def
                       onClick={() => setLocationType(loc.id)}
                       className={`h-10 px-3 rounded-xl border text-center transition-all cursor-pointer flex items-center justify-center text-[12px] font-semibold select-none ${
                         isSelected
-                          ? 'bg-slate-900 border-slate-900 text-white shadow-xs'
+                          ? 'bg-emerald-700 border-emerald-700 text-white'
                           : 'bg-white border-gray-200 text-gray-700 hover:bg-gray-50'
                       }`}
                     >
@@ -343,8 +343,8 @@ export default function BookingModal({ clinic, slot, treatments, staff = [], def
 
           {/* Hızlı Şikayet / Konu / Hedef Seçimi */}
           <div>
-            <label className="block text-[12px] font-semibold text-gray-700 mb-1.5">
-              Hızlı {sector.complaintLabel} (Seçebilirsiniz)
+            <label className="block text-[13px] font-medium text-gray-700 mb-1.5">
+              {sector.complaintLabel}
             </label>
             <div className="flex flex-wrap gap-1.5 mb-2.5">
               {quickTags.map((tag) => {
@@ -363,7 +363,7 @@ export default function BookingModal({ clinic, slot, treatments, staff = [], def
                     }}
                     className={`px-2.5 py-1 rounded-lg text-[11px] font-medium border transition-all cursor-pointer ${
                       isSelected
-                        ? 'bg-slate-900 border-slate-900 text-white font-bold shadow-2xs'
+                        ? 'bg-emerald-50 border-emerald-500 text-emerald-800'
                         : 'bg-gray-50 border-gray-200 text-gray-600 hover:bg-gray-100'
                     }`}
                   >
@@ -377,10 +377,10 @@ export default function BookingModal({ clinic, slot, treatments, staff = [], def
               <MessageSquare size={16} className="absolute left-3.5 top-3 text-gray-400" />
               <textarea
                 rows={2}
-                placeholder={`${sector.complaintLabel} veya eklemek istediğiniz notlar...`}
+                placeholder={'Eklemek istediğiniz bir not varsa yazın'}
                 value={form.notes}
                 onChange={e => set('notes', e.target.value)}
-                className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-gray-200 text-[13px] text-gray-800 placeholder:text-gray-400 focus:outline-none focus:border-slate-800 focus:ring-1 focus:ring-slate-800 transition-all resize-none"
+                className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-gray-200 text-[13px] text-gray-800 placeholder:text-gray-400 focus:outline-none focus:border-emerald-500 focus:ring-3 focus:ring-emerald-100 transition-all resize-none"
               />
             </div>
           </div>
@@ -389,7 +389,7 @@ export default function BookingModal({ clinic, slot, treatments, staff = [], def
           <button
             type="submit"
             disabled={submitting}
-            className="w-full h-12 mt-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-[14px] font-bold shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+            className="w-full h-11 mt-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg text-[14px] font-medium transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
           >
             {submitting ? (
               <>
@@ -399,7 +399,7 @@ export default function BookingModal({ clinic, slot, treatments, staff = [], def
             ) : (
               <>
                 <CheckCircle size={17} />
-                <span>Randevu Talebini Onayla</span>
+                <span>Talebi gönder</span>
               </>
             )}
           </button>

@@ -10,14 +10,14 @@ export default function NotFound({ onGoHome }) {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-teal-50 via-white to-slate-50 flex items-center justify-center p-4 font-[Inter]">
+    <div className="min-h-screen bg-teal-50 flex items-center justify-center p-4">
       <div className="w-full max-w-md">
         <div className="bg-white rounded-3xl border border-slate-200/80 shadow-2xl p-8 text-center relative overflow-hidden">
           {/* Top Accent */}
-          <div className="absolute top-0 left-1/2 -translate-x-1/2 w-32 h-1.5 bg-gradient-to-r from-teal-500 to-emerald-500 rounded-full" />
+          <div className="absolute top-0 left-1/2 -translate-x-1/2 w-32 h-1.5 bg-teal-500 rounded-full" />
 
           {/* Badge */}
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 text-slate-700 text-[11px] font-semibold uppercase tracking-wider mb-4 border border-slate-200">
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 text-slate-700 text-[11px] font-semibold tracking-wider mb-4 border border-slate-200">
             <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
             <span>404 Hata</span>
           </div>

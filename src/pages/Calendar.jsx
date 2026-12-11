@@ -6,7 +6,7 @@ import {
   Mail, ShieldCheck, CheckCircle2, Heart
 } from 'lucide-react';
 import { getSessionLocation, getSessionLocationMeta } from '../lib/sessionLocationUtils';
-import { getClinicSectorConfig, buildDirectWhatsAppUrl } from '../lib/sectorUtils';
+import { getClinicSectorConfig, buildDirectWhatsAppUrl, isModuleEnabled } from '../lib/sectorUtils';
 import { loadClinicScope, loadBusySlots, lookupByPhone, localDateString } from '../lib/clinicScope';
 
 export default function Calendar({ clinic, onSuccess, onBack }) {
@@ -72,94 +72,104 @@ export default function Calendar({ clinic, onSuccess, onBack }) {
     onSuccess(bookingInfo);
   };
 
-  return (
-    <div className="min-h-screen bg-[#fafbfc] font-[Inter] antialiased text-slate-900 selection:bg-emerald-600 selection:text-white">
+  const bookingOpen = isModuleEnabled(clinic, 'online_booking');
 
-      {/* Navbar */}
-      <nav className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-2xs">
-        <div className="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between">
-          <div className="flex items-center gap-3">
+  return (
+    <div className="min-h-screen bg-gray-50 text-gray-900">
+      <nav className="sticky top-0 z-40 bg-white border-b border-gray-200">
+        <div className="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
             <button
+              type="button"
               onClick={onBack}
-              className="flex items-center gap-1.5 h-9 px-3.5 rounded-xl border border-slate-200 text-[13px] font-semibold text-slate-700 hover:bg-slate-50 hover:text-slate-900 transition-all cursor-pointer"
+              aria-label="Geri"
+              className="w-9 h-9 rounded-lg text-gray-500 hover:bg-gray-100 flex items-center justify-center cursor-pointer shrink-0"
             >
-              <ArrowLeft size={15} />
-              Geri
+              <ArrowLeft size={17} />
             </button>
-            <div className="flex items-center gap-2.5">
-              {clinic?.logo_url ? (
-                <img src={clinic.logo_url} alt="Logo" className="w-8 h-8 rounded-xl object-contain shadow-2xs border border-slate-200" />
-              ) : (
-                <div className="w-8 h-8 rounded-xl bg-slate-900 flex items-center justify-center text-white shrink-0 font-black text-[13px] tracking-tight">
-                  {sector.icon || 'FT'}
-                </div>
-              )}
-              <div>
-                <span className="text-[14px] font-bold text-slate-900 block leading-tight">{clinicName}</span>
-                <span className="text-[9px] text-slate-500 font-semibold uppercase tracking-wider block leading-tight">
-                  {sector.shortLabel.toUpperCase()} &amp; ONLİNE RANDEVU SİSTEMİ
-                </span>
-              </div>
+            {clinic?.logo_url ? (
+              <img src={clinic.logo_url} alt="" className="w-9 h-9 rounded-lg object-contain border border-gray-200 shrink-0" />
+            ) : (
+              <span className="w-9 h-9 rounded-lg text-white flex items-center justify-center text-[13px] font-semibold shrink-0" style={{ backgroundColor: 'var(--color-emerald-700)' }}>
+                {clinicName.charAt(0).toLocaleUpperCase('tr-TR')}
+              </span>
+            )}
+            <div className="min-w-0">
+              <span className="block text-[15px] font-semibold text-gray-900 leading-tight truncate">{clinicName}</span>
+              <span className="block text-[12px] text-gray-500 truncate">
+                {[sector.shortLabel, clinic?.district, clinic?.city].filter(Boolean).join(' · ')}
+              </span>
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 shrink-0">
             <button
+              type="button"
               onClick={() => setShowLookup(true)}
-              className="flex items-center gap-1.5 h-9 px-3.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-[12px] font-semibold transition-all cursor-pointer shadow-2xs"
+              className="h-9 px-3 rounded-lg border border-gray-200 bg-white hover:bg-gray-50 text-gray-700 text-[13px] font-medium flex items-center gap-2 cursor-pointer"
             >
-              <Clock size={14} className="text-slate-600" />
-              <span>Randevu Durumu Sorgula</span>
+              <Clock size={14} className="text-gray-400" />
+              <span className="hidden sm:inline">Randevumu sorgula</span>
+              <span className="sm:hidden">Sorgula</span>
             </button>
             <button
+              type="button"
               onClick={() => fetchData(true)}
               disabled={refreshing}
-              className="flex items-center gap-1.5 h-9 px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-[12px] font-medium text-slate-600 transition-all disabled:opacity-50 cursor-pointer shadow-2xs"
+              aria-label="Yenile"
+              title="Yenile"
+              className="w-9 h-9 rounded-lg text-gray-500 hover:bg-gray-100 flex items-center justify-center disabled:opacity-50 cursor-pointer"
             >
-              <RefreshCw size={13} className={refreshing ? 'animate-spin' : ''} />
-              <span className="hidden sm:inline">Yenile</span>
+              <RefreshCw size={15} className={refreshing ? 'animate-spin' : ''} />
             </button>
           </div>
         </div>
       </nav>
 
-      {/* Page Header & Staff Filter */}
       <section className="max-w-6xl mx-auto px-4 pt-8 pb-5">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
           <div>
-            <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight mb-1">Haftalık Seans Takvimi</h1>
-            <p className="text-[13px] text-slate-500">
-              Müsait yeşil kutulara tıklayarak 1 dakikada adınıza randevu talebi oluşturun.
+            <h1 className="text-[24px] font-semibold text-gray-900">Randevu al</h1>
+            <p className="text-[14px] text-gray-500 mt-1">
+              Talebiniz {sector.businessSingular.toLocaleLowerCase('tr-TR')} tarafından onaylandığında size haber verilir.
             </p>
           </div>
 
-          {/* Staff Selection Selector */}
-          {staff.length > 0 && (
-            <div className="flex items-center gap-2.5 bg-white p-2 px-3.5 rounded-xl border border-slate-200 shadow-2xs">
-              <span className="text-[12px] font-semibold text-slate-500 whitespace-nowrap">{sector.staffSingular}:</span>
+          {bookingOpen && staff.length > 1 && (
+            <label className="flex items-center gap-2.5">
+              <span className="text-[13px] text-gray-500 whitespace-nowrap">{sector.staffSingular}</span>
               <select
                 value={selectedTherapistId}
                 onChange={(e) => setSelectedTherapistId(e.target.value)}
-                className="text-[12px] font-bold text-slate-900 bg-transparent outline-none cursor-pointer pr-2"
+                className="h-10 pl-3 pr-8 rounded-lg border border-gray-200 bg-white text-[14px] text-gray-800 cursor-pointer"
               >
-                <option value="all">Fark Etmez / Tüm {sector.staffPlural}</option>
+                <option value="all">Fark etmez</option>
                 {staff.map((s) => (
                   <option key={s.id} value={s.id}>
-                    {s.full_name} ({s.title || sector.staffTitle})
+                    {[s.title || sector.staffTitle, s.full_name].filter(Boolean).join(' ')}
                   </option>
                 ))}
               </select>
-            </div>
+            </label>
           )}
         </div>
       </section>
 
-      {/* Calendar */}
-      <section className="max-w-6xl mx-auto px-4 pb-20">
-        {loading ? (
-          <div className="flex items-center justify-center h-64 bg-white rounded-3xl border border-gray-100">
-            <div className="flex flex-col items-center gap-3">
-              <div className="w-10 h-10 border-[3px] border-teal-500 border-t-transparent rounded-full animate-spin" />
-              <p className="text-[13px] text-gray-400">Takvim yükleniyor...</p>
+      <section className="max-w-6xl mx-auto px-4 pb-16">
+        {!bookingOpen ? (
+          <div className="bg-white rounded-2xl border border-gray-200 p-8 text-center">
+            <p className="text-[16px] font-medium text-gray-900">Bu işletme şu an online randevu almıyor</p>
+            <p className="text-[14px] text-gray-500 mt-1.5">Randevu için doğrudan iletişime geçebilirsiniz.</p>
+            {clinic?.phone && (
+              <a href={`tel:${clinic.phone}`} className="inline-flex items-center gap-2 mt-5 h-10 px-4 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-[14px] font-medium">
+                <Phone size={15} /> {clinic.phone}
+              </a>
+            )}
+          </div>
+        ) : loading ? (
+          <div className="flex items-center justify-center h-64 bg-white rounded-2xl border border-gray-200">
+            <div className="flex items-center gap-3 text-[14px] text-gray-500">
+              <span className="w-5 h-5 border-2 border-emerald-600 border-t-transparent rounded-full animate-spin" />
+              Takvim yükleniyor…
             </div>
           </div>
         ) : (
@@ -172,160 +182,20 @@ export default function Calendar({ clinic, onSuccess, onBack }) {
         )}
       </section>
 
-      {/* ─── CORPORATE FOOTER ─── */}
-      <footer className="mt-16 bg-slate-900 text-slate-300 border-t border-slate-800">
-        {/* Top Trust Bar */}
-        <div className="border-b border-slate-800/80 bg-slate-950/50 py-4 px-4 sm:px-6">
-          <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-4 text-[12px]">
-            <div className="flex items-center gap-6 flex-wrap">
-              <span className="flex items-center gap-2 text-emerald-400 font-medium">
-                <ShieldCheck size={16} />
-                <span>KVKK Uyumlu &amp; Güvenli Randevu</span>
-              </span>
-              <span className="flex items-center gap-2 text-slate-400">
-                <CheckCircle2 size={16} className="text-teal-400" />
-                <span>256-Bit SSL Uçtan Uca Şifreli İletişim</span>
-              </span>
-              <span className="flex items-center gap-2 text-slate-400">
-                <Clock size={16} className="text-amber-400" />
-                <span>Anlık Onay &amp; Bildirim Sistemi</span>
-              </span>
-            </div>
-            <div className="text-slate-400 text-[11px]">
-              {sector.shortLabel} Online Randevu Altyapısı v2.5
-            </div>
+      <footer className="border-t border-gray-200 bg-white">
+        <div className="max-w-6xl mx-auto px-4 py-8 flex flex-col sm:flex-row sm:items-start justify-between gap-6 text-[14px]">
+          <div className="space-y-1.5">
+            <p className="font-medium text-gray-900">{clinicName}</p>
+            {clinic?.address && (
+              <p className="flex items-start gap-2 text-gray-500"><MapPin size={15} className="mt-0.5 shrink-0" />{[clinic.address, clinic.district, clinic.city].filter(Boolean).join(', ')}</p>
+            )}
+            {clinic?.phone && (
+              <a href={`tel:${clinic.phone}`} className="flex items-center gap-2 text-gray-500 hover:text-gray-800"><Phone size={15} />{clinic.phone}</a>
+            )}
           </div>
-        </div>
-
-        {/* Main Footer Content */}
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-12">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
-            
-            {/* 1. İşletme Hakkında */}
-            <div className="space-y-3.5">
-              <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 bg-emerald-600 rounded-xl flex items-center justify-center text-white shadow-md shadow-emerald-900/30">
-                  <Activity size={18} />
-                </div>
-                <div>
-                  <h4 className="text-[15px] font-bold text-white tracking-tight">{clinicName}</h4>
-                  <span className="text-[11px] text-emerald-400 font-medium">{sector.badge}</span>
-                </div>
-              </div>
-              <p className="text-[12px] text-slate-400 leading-relaxed">
-                Uzman {sector.staffSingular.toLowerCase()} kadromuz ile alanında kanıta dayalı, modern ve bireye özel seans yaklaşımları sunuyoruz.
-              </p>
-              <div className="pt-1 flex items-center gap-2 text-[11px] text-slate-400">
-                <Heart size={13} className="text-rose-400" />
-                <span>Sağlıklı ve kaliteli bir yaşam için yanınızdayız.</span>
-              </div>
-            </div>
-
-            {/* 2. Hizmet Alanlarımız */}
-            <div className="space-y-3">
-              <h4 className="text-[13px] font-bold uppercase tracking-wider text-slate-200">
-                {sector.servicePlural} Alanlarımız
-              </h4>
-              <ul className="space-y-2 text-[12px] text-slate-400">
-                {treatments.length > 0 ? (
-                  treatments.slice(0, 5).map(t => (
-                    <li key={t.id} className="flex items-center gap-2">
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
-                      <span className="hover:text-white transition-colors">{t.name}</span>
-                    </li>
-                  ))
-                ) : (
-                  (sector.sampleServices || []).slice(0, 5).map((srv, idx) => (
-                    <li key={idx} className="flex items-center gap-2">
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
-                      <span className="hover:text-white transition-colors">{srv.name}</span>
-                    </li>
-                  ))
-                )}
-              </ul>
-            </div>
-
-            {/* 3. İletişim & Ulaşım */}
-            <div className="space-y-3">
-              <h4 className="text-[13px] font-bold uppercase tracking-wider text-slate-200">
-                İletişim &amp; Ulaşım
-              </h4>
-              <div className="space-y-2.5 text-[12px]">
-                <a 
-                  href={`tel:${clinicPhone.replace(/\s+/g, '')}`}
-                  className="flex items-start gap-2.5 text-slate-300 hover:text-emerald-400 transition-colors group"
-                >
-                  <Phone size={15} className="text-emerald-500 shrink-0 mt-0.5" />
-                  <div>
-                    <div className="font-semibold text-white">{clinicPhone}</div>
-                    <div className="text-[11px] text-slate-500">Telefon / Randevu Hattı</div>
-                  </div>
-                </a>
-
-                <div className="flex items-start gap-2.5 text-slate-300">
-                  <Mail size={15} className="text-emerald-500 shrink-0 mt-0.5" />
-                  <a href={`mailto:${clinic?.email || 'fatalsoft.inc@gmail.com'}`} className="hover:text-emerald-400 transition-colors">
-                    {clinic?.email || 'fatalsoft.inc@gmail.com'}
-                  </a>
-                </div>
-
-                <div className="flex items-start gap-2.5 text-slate-300">
-                  <MapPin size={15} className="text-emerald-500 shrink-0 mt-0.5" />
-                  <span className="leading-snug">
-                    {clinicAddress || 'Merkez Mahallesi'}, {clinic?.district || ''} / {clinic?.city || 'İstanbul'}
-                  </span>
-                </div>
-
-                <div className="flex items-start gap-2.5 text-slate-300 pt-1">
-                  <Clock size={15} className="text-emerald-500 shrink-0 mt-0.5" />
-                  <div>
-                    <div className="text-white font-medium">Pzt - Cmt: {clinic?.work_start_time || '08:00'} – {clinic?.work_end_time || '20:00'}</div>
-                    <div className="text-[11px] text-slate-500">Pazar Günleri Kapalıdır</div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* 4. Geliştirici & Altyapı */}
-            <div className="space-y-3">
-              <h4 className="text-[13px] font-bold uppercase tracking-wider text-slate-200">
-                Geliştirici &amp; Altyapı
-              </h4>
-              <p className="text-[12px] text-slate-400 leading-relaxed">
-                Bu randevu sistemi, <strong className="text-white font-medium">FatalSoft</strong> bulut teknolojisi ile kesintisiz ve yüksek güvenlik standartlarında çalışmaktadır.
-              </p>
-              <div className="pt-2 border-t border-slate-800 space-y-1.5 text-[12px]">
-                <div className="text-slate-300 font-medium">FatalSoft Bilişim Teknolojileri</div>
-                <a 
-                  href="mailto:fatalsoft.inc@gmail.com?subject=Randevu%20Sistemi%20Bilgi%20Talebi" 
-                  className="inline-flex items-center gap-1.5 text-slate-400 hover:text-emerald-400 transition-colors"
-                >
-                  <Mail size={13} className="text-emerald-500" />
-                  <span>fatalsoft.inc@gmail.com</span>
-                </a>
-              </div>
-            </div>
-
-          </div>
-        </div>
-
-        {/* Bottom Copyright */}
-        <div className="border-t border-slate-800/80 py-6 px-4 sm:px-6">
-          <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 text-[11px] text-slate-500">
-            <div>
-              © 2026 <strong className="text-slate-400">{clinicName}</strong>. Tüm hakları saklıdır.
-            </div>
-            <div className="flex items-center gap-4 text-slate-400">
-              <span className="hover:text-white cursor-pointer transition-colors">KVKK &amp; Gizlilik</span>
-              <span>•</span>
-              <span className="hover:text-white cursor-pointer transition-colors">{sector.clientSingular} Hakları</span>
-              <span>•</span>
-              <span className="hover:text-white cursor-pointer transition-colors">Kullanım Koşulları</span>
-            </div>
-            <div>
-              Powered by <strong className="text-slate-300">FatalSoft</strong>
-            </div>
-          </div>
+          <p className="text-[12px] text-gray-400 sm:text-right">
+            Online randevu: Fizyotim
+          </p>
         </div>
       </footer>
 
@@ -443,7 +313,7 @@ function LookupModal({ clinic, sector, onClose }) {
           <div>
             <h3 className="text-base font-bold text-gray-900">Randevu Durumu Sorgula</h3>
           </div>
-          <button onClick={onClose} className="w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-500 flex items-center justify-center cursor-pointer text-xs font-semibold">✕</button>
+          <button onClick={onClose} className="w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-500 flex items-center justify-center cursor-pointer text-xs font-semibold"></button>
         </div>
 
         <form onSubmit={handleSearch} className="space-y-3 mb-4">
@@ -499,7 +369,7 @@ function LookupModal({ clinic, sector, onClose }) {
                   <div className="mb-3 space-y-2">
                     <div className="grid grid-cols-4 gap-1.5 text-center">
                       <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80">
-                        <span className="text-[10px] uppercase font-bold text-slate-400 block tracking-wider">Toplam</span>
+                        <span className="text-[10px] font-bold text-slate-400 block tracking-wider">Toplam</span>
                         <span className="text-base font-black text-slate-900 font-mono block leading-tight mt-0.5">
                           {results.stats.total}
                         </span>
@@ -507,7 +377,7 @@ function LookupModal({ clinic, sector, onClose }) {
                       </div>
 
                       <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80">
-                        <span className="text-[10px] uppercase font-bold text-slate-400 block tracking-wider">Tamamlanan</span>
+                        <span className="text-[10px] font-bold text-slate-400 block tracking-wider">Tamamlanan</span>
                         <span className="text-base font-black text-slate-900 font-mono block leading-tight mt-0.5">
                           {results.stats.completed}
                         </span>
@@ -515,7 +385,7 @@ function LookupModal({ clinic, sector, onClose }) {
                       </div>
 
                       <div className="p-2.5 rounded-xl bg-slate-900 text-white border border-slate-900 shadow-2xs">
-                        <span className="text-[10px] uppercase font-bold text-slate-300 block tracking-wider">Kalan</span>
+                        <span className="text-[10px] font-bold text-slate-300 block tracking-wider">Kalan</span>
                         <span className="text-base font-black text-white font-mono block leading-tight mt-0.5">
                           {results.stats.remaining}
                         </span>
@@ -523,7 +393,7 @@ function LookupModal({ clinic, sector, onClose }) {
                       </div>
 
                       <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80">
-                        <span className="text-[10px] uppercase font-bold text-slate-400 block tracking-wider">Bekleyen</span>
+                        <span className="text-[10px] font-bold text-slate-400 block tracking-wider">Bekleyen</span>
                         <span className="text-base font-black text-slate-900 font-mono block leading-tight mt-0.5">
                           {results.stats.pending}
                         </span>
@@ -555,7 +425,7 @@ function LookupModal({ clinic, sector, onClose }) {
                 )}
 
                 <div className="flex items-center justify-between pb-1.5 mb-1.5 border-b border-slate-100">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                  <span className="text-[11px] font-bold tracking-wider text-slate-400">
                     Randevu Geçmişi &amp; Talepler ({results.items.length})
                   </span>
                 </div>
@@ -586,13 +456,13 @@ function LookupModal({ clinic, sector, onClose }) {
                                 );
                               })()}
                             </div>
-                            <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider ${
+                            <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold  tracking-wider ${
                               isApproved ? 'bg-slate-100 text-slate-800' :
                               isPending ? 'bg-amber-50 text-amber-800 border border-amber-200' :
                               isDone ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' :
                               'bg-rose-50 text-rose-800 border border-rose-200'
                             }`}>
-                              {isApproved ? '● Onaylandı' : isPending ? '● Onay Bekliyor' : isDone ? '✓ Tamamlandı' : '✕ Reddedildi'}
+                              {isApproved ? '● Onaylandı' : isPending ? '● Onay Bekliyor' : isDone ? '✓ Tamamlandı' : 'Reddedildi'}
                             </span>
                           </div>
                           <div className="text-[11px] text-gray-500 flex items-center justify-between">
