@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { supabase } from '../lib/supabase';
-import { PUBLIC_CLINIC_COLUMNS } from '../lib/clinicScope';
+import { fetchPublicClinics } from '../lib/clinicScope';
 import { TURKEY_CITIES } from '../lib/turkeyCities';
 import { 
   Activity, Clock, CheckCircle, Star, Phone, MapPin, Search, Building2, Calendar, 
@@ -125,14 +125,7 @@ export default function Home({ clinic, onSelectClinic, onDirectCalendar }) {
   const fetchClinics = async () => {
     setLoadingClinics(true);
     try {
-      const { data, error } = await supabase
-        .from('clinics')
-        .select(PUBLIC_CLINIC_COLUMNS)
-        .eq('status', 'aktif')
-        .order('name', { ascending: true });
-
-      if (error) throw error;
-      setClinics(data || []);
+      setClinics(await fetchPublicClinics());
     } catch (err) {
       console.error('Klinikler yüklenemedi:', err);
     } finally {
@@ -197,9 +190,8 @@ export default function Home({ clinic, onSelectClinic, onDirectCalendar }) {
         email: demoForm.email || null,
         city: demoForm.city || null,
         plan: demoForm.plan,
-        notes: `[Sektör: ${activeConfig.badge}] ${demoForm.notes || ''}`.trim(),
-        created_at: new Date().toISOString()
-      }]).catch(() => {});
+        notes: `[Sektör: ${activeConfig.badge}] ${demoForm.notes || ''}`.trim()
+      }]);
 
       setDemoSuccess(true);
     } catch {

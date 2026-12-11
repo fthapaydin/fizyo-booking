@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { supabase } from '../lib/supabase';
+import { lookupByPhone, createBookingRequest } from '../lib/clinicScope';
 import { X, Phone, Stethoscope, MessageSquare, CheckCircle, AlertTriangle, UserCheck, User, Sparkles } from 'lucide-react';
 import { getClinicSchedule, isBreakSlot } from '../lib/scheduleUtils';
 import { getTreatmentAssignedStaff } from '../lib/rbacUtils';
@@ -38,17 +38,12 @@ export default function BookingModal({ clinic, slot, treatments, staff = [], def
     if (cleaned.length === 11 && cleaned.startsWith('05')) {
       const last10 = cleaned.slice(-10);
       setCheckingPhone(true);
-      supabase
-        .from('patients')
-        .select('id, full_name, phone')
-        .ilike('phone', `%${last10}%`)
-        .limit(1)
-        .maybeSingle()
-        .then(({ data }) => {
-          if (data) {
+      lookupByPhone(clinic, cleaned)
+        .then((data) => {
+          if (data?.found) {
             // KVKK: telefon numarasını yazan herkese kayıtlı kişinin tam adını gösterme / forma doldurma.
             setIsNewPatient(false);
-            setCheckedPatientName(maskFullName(data.full_name));
+            setCheckedPatientName(data.masked_name || '');
           } else {
             setIsNewPatient(true);
             setCheckedPatientName('');
@@ -95,42 +90,7 @@ export default function BookingModal({ clinic, slot, treatments, staff = [], def
 
     setSubmitting(true);
     try {
-      const last10 = cleaned.slice(-10);
-      let existingPatient = null;
-
-      // 1. Hasta kontrolü
-      const { data: foundPatient, error: searchErr } = await supabase
-        .from('patients')
-        .select('id, full_name, phone')
-        .ilike('phone', `%${last10}%`)
-        .limit(1)
-        .maybeSingle();
-
-      if (searchErr) throw searchErr;
-      existingPatient = foundPatient;
-
-      // Eğer kayıtlı değilse yeni danışan/hasta oluştur
-      if (!existingPatient) {
-        const { data: newPat, error: createErr } = await supabase
-          .from('patients')
-          .insert([{
-            full_name: form.full_name.trim(),
-            phone: cleaned,
-            total_sessions: 10,
-            // patients tablosunda clinic_id kolonu yok (canlı şema); işletme bağı, yönetim
-            // panelindeki tenantIsolation.js ile aynı [CID:...] etiketiyle kurulur.
-            notes: clinic?.id ? `[CID:${clinic.id}]` : null,
-            complaint: form.notes || null,
-            created_at: new Date().toISOString()
-          }])
-          .select()
-          .single();
-
-        if (createErr) throw createErr;
-        existingPatient = newPat;
-      }
-
-      // 2. Mola saati kontrolü
+      // 1. Mola saati kontrolü (kullanıcıya erken geri bildirim; asıl kontroller sunucuda)
       const clinicSchedule = getClinicSchedule(clinic);
       if (isBreakSlot(slot.time, clinicSchedule)) {
         setError(`Seçtiğiniz saat ${sector.businessSingular.toLowerCase()}mizin mola / öğle arası vaktidir. Lütfen başka bir saat seçiniz.`);
@@ -138,7 +98,7 @@ export default function BookingModal({ clinic, slot, treatments, staff = [], def
         return;
       }
 
-      // 3. Geçmiş tarih ve saat kontrolü
+      // 2. Geçmiş tarih ve saat kontrolü
       const slotDateTime = new Date(`${slot.date}T${slot.time}`);
       if (slotDateTime <= new Date()) {
         setError('Geçmiş bir tarih veya saat için randevu talebi oluşturulamaz.');
@@ -146,51 +106,25 @@ export default function BookingModal({ clinic, slot, treatments, staff = [], def
         return;
       }
 
-      // 4. Hastanın bekleyen taleplerini kontrol et
-      const { data: existingRequests, error: reqSearchErr } = await supabase
-        .from('session_requests')
-        .select('id, requested_date, requested_time, status')
-        .eq('patient_id', existingPatient.id)
-        .eq('status', 'bekliyor');
-
-      if (reqSearchErr) throw reqSearchErr;
-
-      if (existingRequests && existingRequests.length >= 2) {
-        setError(`Onay bekleyen 2 adet randevu talebiniz bulunmaktadır. ${sector.businessSingular}miz mevcut taleplerinizi değerlendirmeden yeni bir talep oluşturamazsınız.`);
-        setSubmitting(false);
-        return;
-      }
-
-      const slotConflict = existingRequests?.some(
-        r => r.requested_date === slot.date && r.requested_time?.substring(0, 5) === slot.time?.substring(0, 5)
-      );
-      if (slotConflict) {
-        setError(`Bu tarih ve saat (${slot.date} ${slot.time}) için zaten onay bekleyen bir randevu talebiniz bulunmaktadır.`);
-        setSubmitting(false);
-        return;
-      }
-
-      // 5. Randevu talebi oluştur (Hizmet yeri etiketi eklenerek)
+      // 3. Talep sunucuda oluşturulur: müşteri kaydı, bekleyen talep sınırı,
+      //    aynı slot kontrolü ve personel/hizmetin bu işletmeye ait olması orada denetlenir.
       const locMeta = getSessionLocationMeta(locationType, clinic);
       const finalNotes = encodeSessionNotes(form.notes, locationType, locMeta?.label);
-      const { error: reqErr } = await supabase
-        .from('session_requests')
-        .insert([{
-          patient_id: existingPatient.id,
-          treatment_id: form.treatment_id,
-          therapist_id: form.therapist_id || (staff.length === 1 ? staff[0].id : null),
-          requested_date: slot.date,
-          requested_time: slot.time,
-          notes: finalNotes || null,
-          status: 'bekliyor',
-        }]);
-
-      if (reqErr) throw reqErr;
+      await createBookingRequest(clinic, {
+        fullName: form.full_name.trim(),
+        phone: cleaned,
+        treatmentId: form.treatment_id,
+        therapistId: form.therapist_id || (staff.length === 1 ? staff[0].id : null),
+        date: slot.date,
+        time: slot.time,
+        notes: finalNotes || null,
+        complaint: form.notes || null
+      });
 
       onSuccess({
         ...form,
         location_type: locationType,
-        full_name: existingPatient.full_name,
+        full_name: checkedPatientName || form.full_name.trim(),
         phone: cleaned,
         slot
       });

@@ -1,67 +1,79 @@
 import { supabase } from './supabase';
 
 /**
- * Herkese açık rezervasyon sayfasında YALNIZCA seçili işletmenin verisini çekmek için yardımcılar.
+ * Herkese açık rezervasyon sitesinin veritabanı erişimi.
  *
- * Canlı şemada clinic_id kolonu yalnızca `staff` tablosunda var. Diğer tablolar
- * işletmeye şu yollarla bağlanıyor (yönetim panelindeki tenantIsolation.js ile aynı mantık):
- *  - treatments: clinic.working_schedule.tenant_treatment_ids veya assigned_staff_ids (jsonb)
- *  - sessions / session_requests: therapist_id veya treatment_id üzerinden
- *
- * NOT: Bu bir veri sızıntısı azaltımıdır, güvenlik sınırı DEĞİLDİR. Gerçek koruma
- * her tabloya tenant_id + RLS eklendiğinde (Faz 1) sağlanacak.
+ * Faz 1 ile tablolarda RLS açık: anonim kullanıcı tablolara doğrudan erişemez.
+ * Site yalnızca SECURITY DEFINER RPC'leri çağırır (rezervasyon_app/supabase/migrations/20261211_01_faz1_guvenlik.sql):
+ * bunlar yalnızca gerekli kolonları döner (isim maskeli, not / şifre / e-posta yok)
+ * ve randevu talebinin tüm kontrollerini sunucuda yapar.
  */
 
-function getScheduleObj(clinic) {
-  const pick = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : null);
-  return pick(clinic?.working_schedule) || pick(clinic?.working_days) || {};
+const unwrap = ({ data, error }) => {
+  if (error) throw error;
+  return data;
+};
+
+/** Aktif işletmeler (ana sayfa listesi). */
+export async function fetchPublicClinics() {
+  return unwrap(await supabase.rpc('public_list_clinics')) || [];
 }
 
-const isUuid = (v) => typeof v === 'string' && /^[0-9a-f-]{36}$/i.test(v);
+/** Slug ile işletme; bulunamazsa null. */
+export async function fetchPublicClinic(slug) {
+  if (!slug) return null;
+  return unwrap(await supabase.rpc('public_get_clinic', { p_slug: String(slug).trim().toLowerCase() }));
+}
 
+/** İşletmenin aktif personeli ve hizmetleri. */
 export async function loadClinicScope(clinic) {
   const empty = { staff: [], treatments: [], staffIds: [], treatmentIds: [] };
   if (!clinic?.id) return empty;
-
-  const { data: staffData, error: staffErr } = await supabase
-    .from('staff')
-    // password / email / allowed_tabs herkese açık sayfaya inmez
-    .select('id, clinic_id, full_name, role, title, color, is_active, created_at')
-    .eq('clinic_id', clinic.id)
-    .eq('is_active', true)
-    .order('created_at', { ascending: true });
-  if (staffErr) throw staffErr;
-
-  const staff = staffData || [];
-  const staffIds = staff.map((s) => s.id).filter(isUuid);
-
-  const ws = getScheduleObj(clinic);
-  const tracked = (Array.isArray(ws.tenant_treatment_ids) ? ws.tenant_treatment_ids : []).filter(isUuid);
-
-  const conds = [];
-  if (tracked.length) conds.push(`id.in.(${tracked.join(',')})`);
-  staffIds.forEach((sid) => conds.push(`assigned_staff_ids.cs.["${sid}"]`));
-
-  let treatments = [];
-  if (conds.length) {
-    const { data, error } = await supabase
-      .from('treatments')
-      .select('*')
-      .or(conds.join(','))
-      .order('created_at', { ascending: true });
-    if (error) throw error;
-    treatments = data || [];
-  }
-
-  return { staff, treatments, staffIds, treatmentIds: treatments.map((t) => t.id).filter(isUuid) };
+  const data = unwrap(await supabase.rpc('public_clinic_catalog', { p_clinic_id: clinic.id })) || {};
+  const staff = data.staff || [];
+  const treatments = data.treatments || [];
+  return { staff, treatments, staffIds: staff.map((s) => s.id), treatmentIds: treatments.map((t) => t.id) };
 }
 
-/** sessions / session_requests için PostgREST `or` filtresi; işletmeye bağ yoksa null. */
-export function activityFilter({ staffIds = [], treatmentIds = [] }) {
-  const conds = [];
-  if (staffIds.length) conds.push(`therapist_id.in.(${staffIds.join(',')})`);
-  if (treatmentIds.length) conds.push(`treatment_id.in.(${treatmentIds.join(',')})`);
-  return conds.length ? conds.join(',') : null;
+/** Takvim doluluğu: kimin olduğu değil, yalnızca hangi slotların dolu olduğu. */
+export async function loadBusySlots(clinic, sinceDate) {
+  if (!clinic?.id) return { sessions: [], requests: [] };
+  const data = unwrap(await supabase.rpc('public_busy_slots', { p_clinic_id: clinic.id, p_since: sinceDate })) || {};
+  return { sessions: data.sessions || [], requests: data.requests || [] };
+}
+
+/** Telefonla kayıt sorgulama: { found, masked_name, total_sessions, sessions, requests } */
+export async function lookupByPhone(clinic, phone) {
+  if (!clinic?.id) return { found: false };
+  return unwrap(await supabase.rpc('public_lookup_by_phone', { p_clinic_id: clinic.id, p_phone: phone })) || { found: false };
+}
+
+const BOOKING_ERRORS = {
+  clinic_unavailable: 'İşletme şu anda online randevu kabul etmiyor.',
+  invalid_phone: 'Lütfen geçerli bir telefon numarası giriniz.',
+  invalid_name: 'Lütfen adınızı ve soyadınızı giriniz.',
+  invalid_slot: 'Geçmiş ya da çok ileri bir tarih/saat için randevu talebi oluşturulamaz.',
+  invalid_treatment: 'Seçilen hizmet bu işletmede bulunamadı.',
+  invalid_staff: 'Seçilen kişi bu işletmede bulunamadı.',
+  too_many_pending: 'Onay bekleyen 2 adet randevu talebiniz bulunmaktadır. Mevcut talepleriniz değerlendirilmeden yeni talep oluşturamazsınız.',
+  duplicate_slot: 'Bu tarih ve saat için zaten onay bekleyen bir randevu talebiniz bulunmaktadır.'
+};
+
+/** Randevu talebi oluşturur; kurallara uymazsa açıklayıcı bir Error fırlatır. */
+export async function createBookingRequest(clinic, { fullName, phone, treatmentId, therapistId, date, time, notes, complaint }) {
+  const data = unwrap(await supabase.rpc('public_create_booking_request', {
+    p_clinic_id: clinic.id,
+    p_full_name: fullName,
+    p_phone: phone,
+    p_treatment_id: treatmentId || null,
+    p_therapist_id: therapistId || null,
+    p_date: date,
+    p_time: time,
+    p_notes: notes || null,
+    p_complaint: complaint || null
+  }));
+  if (!data?.ok) throw new Error(BOOKING_ERRORS[data?.code] || 'Randevu talebi oluşturulamadı. Lütfen tekrar deneyin.');
+  return data;
 }
 
 /** Yerel saate göre YYYY-MM-DD (toISOString UTC+3'te günü kaydırır). */
@@ -71,12 +83,3 @@ export function localDateString(d = new Date()) {
   const day = String(d.getDate()).padStart(2, '0');
   return `${y}-${m}-${day}`;
 }
-
-/**
- * Herkese açık sayfada clinics tablosundan çekilecek kolonlar.
- * password, whatsapp_api_key, whatsapp_phone_id BİLEREK yok.
- * DİKKAT: working_days / working_schedule JSON'u hâlâ staff_meta (personel şifreleri) içerebilir;
- * bu ancak Faz 1'de (public view/RPC + RLS) tamamen kapanır.
- */
-export const PUBLIC_CLINIC_COLUMNS =
-  'id, name, slug, owner_name, phone, email, status, plan, city, district, address, logo_url, theme_color, work_start_time, work_end_time, working_days, working_schedule, created_at';

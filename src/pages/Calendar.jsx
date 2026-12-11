@@ -1,5 +1,4 @@
 import { useState, useEffect, useMemo } from 'react';
-import { supabase } from '../lib/supabase';
 import WeekCalendar from '../components/WeekCalendar';
 import BookingModal from '../components/BookingModal';
 import { 
@@ -8,7 +7,7 @@ import {
 } from 'lucide-react';
 import { getSessionLocation, getSessionLocationMeta } from '../lib/sessionLocationUtils';
 import { getClinicSectorConfig, buildDirectWhatsAppUrl } from '../lib/sectorUtils';
-import { loadClinicScope, activityFilter, localDateString } from '../lib/clinicScope';
+import { loadClinicScope, loadBusySlots, lookupByPhone, localDateString } from '../lib/clinicScope';
 
 export default function Calendar({ clinic, onSuccess, onBack }) {
   const sector = getClinicSectorConfig(clinic);
@@ -32,28 +31,14 @@ export default function Calendar({ clinic, onSuccess, onBack }) {
     try {
       // Yalnızca bu işletmenin personeli/hizmetleri ve doluluk bilgisi çekilir.
       // Seans/talep için hasta bilgisi içeren kolonlar (patient_id, notes) istenmez.
-      const scope = await loadClinicScope(clinic);
-      const filter = activityFilter(scope);
       const since = new Date();
       since.setDate(since.getDate() - 7);
-      const sinceStr = localDateString(since);
-
-      let sRes = { data: [] };
-      let rRes = { data: [] };
-      if (filter) {
-        [sRes, rRes] = await Promise.all([
-          supabase.from('sessions')
-            .select('id, session_date, session_time, therapist_id, treatment_id, status')
-            .or(filter)
-            .gte('session_date', sinceStr),
-          supabase.from('session_requests')
-            .select('id, requested_date, requested_time, therapist_id, treatment_id, status')
-            .or(filter)
-            .gte('requested_date', sinceStr)
-        ]);
-      }
-      setSessions(sRes.data || []);
-      setSessionRequests(rRes.data || []);
+      const [scope, busy] = await Promise.all([
+        loadClinicScope(clinic),
+        loadBusySlots(clinic, localDateString(since))
+      ]);
+      setSessions(busy.sessions);
+      setSessionRequests(busy.requests);
       setTreatments(scope.treatments);
       setStaff(scope.staff);
     } catch (err) {
@@ -411,50 +396,15 @@ function LookupModal({ clinic, sector, onClose }) {
     setLoading(true);
     setSearched(true);
     try {
-      const { data: patient, error: pErr } = await supabase
-        .from('patients')
-        .select('id, full_name, phone, total_sessions')
-        .ilike('phone', `%${last10}%`)
-        .limit(1)
-        .maybeSingle();
-
-      if (pErr) throw pErr;
-
-      if (!patient) {
+      // Sorgulama sunucuda yalnızca bu işletme içinde yapılır; isim maskeli döner, not içermez.
+      const found = await lookupByPhone(clinic, cleaned);
+      if (!found?.found) {
         setResults({ patient: null, items: [], stats: null });
         return;
       }
-
-      // Geçmiş yalnızca BU işletmeye ait kayıtlardan gösterilir.
-      const lookupFilter = activityFilter(await loadClinicScope(clinic));
-      if (!lookupFilter) {
-        setResults({ patient: null, items: [], stats: null });
-        return;
-      }
-
-      const [sRes, rRes] = await Promise.all([
-        supabase
-          .from('sessions')
-          .select('id, session_date, session_time, status, notes, treatment:treatments(name), therapist:staff(full_name)')
-          .eq('patient_id', patient.id)
-          .or(lookupFilter)
-          .order('session_date', { ascending: false }),
-        supabase
-          .from('session_requests')
-          .select('id, requested_date, requested_time, status, notes, rejection_reason, treatment:treatments(name), therapist:staff(full_name)')
-          .eq('patient_id', patient.id)
-          .or(lookupFilter)
-          .order('created_at', { ascending: false })
-      ]);
-
-      const allSessions = sRes.data || [];
-      const allRequests = rRes.data || [];
-
-      // Bu işletmede hiç kaydı yoksa, başka işletmede kayıtlı olduğunu da belli etme.
-      if (allSessions.length === 0 && allRequests.length === 0) {
-        setResults({ patient: null, items: [], stats: null });
-        return;
-      }
+      const patient = { full_name: found.masked_name || '', total_sessions: found.total_sessions };
+      const allSessions = found.sessions || [];
+      const allRequests = found.requests || [];
 
       const totalPlanned = Number(patient.total_sessions) > 0 ? Number(patient.total_sessions) : 10;
       const completedSessions = allSessions.filter(s => s.status === 'tamamlandi').length;
