@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect } from 'react';
 import WeekCalendar from '../components/WeekCalendar';
 import BookingModal from '../components/BookingModal';
 import { 
@@ -54,17 +54,6 @@ export default function Calendar({ clinic, onSuccess, onBack }) {
     const interval = setInterval(() => fetchData(), 30000);
     return () => clearInterval(interval);
   }, [clinic?.id]);
-
-  // Therapist-scoped sessions
-  const filteredSessions = useMemo(() => {
-    if (selectedTherapistId === 'all') return sessions;
-    return sessions.filter((s) => !s.therapist_id || s.therapist_id === selectedTherapistId);
-  }, [sessions, selectedTherapistId]);
-
-  const filteredRequests = useMemo(() => {
-    if (selectedTherapistId === 'all') return sessionRequests;
-    return sessionRequests.filter((r) => !r.therapist_id || r.therapist_id === selectedTherapistId);
-  }, [sessionRequests, selectedTherapistId]);
 
   const handleSuccess = (bookingInfo) => {
     setSelectedSlot(null);
@@ -174,8 +163,11 @@ export default function Calendar({ clinic, onSuccess, onBack }) {
           </div>
         ) : (
           <WeekCalendar
-            sessions={filteredSessions}
-            sessionRequests={filteredRequests}
+            sessions={sessions}
+            sessionRequests={sessionRequests}
+            treatments={treatments}
+            staff={staff}
+            therapistId={selectedTherapistId !== 'all' ? selectedTherapistId : ''}
             onSlotClick={setSelectedSlot}
             clinic={clinic}
           />
@@ -206,6 +198,8 @@ export default function Calendar({ clinic, onSuccess, onBack }) {
           slot={selectedSlot}
           treatments={treatments}
           staff={staff}
+          sessions={sessions}
+          sessionRequests={sessionRequests}
           defaultTherapistId={selectedTherapistId !== 'all' ? selectedTherapistId : ''}
           onClose={() => setSelectedSlot(null)}
           onSuccess={handleSuccess}

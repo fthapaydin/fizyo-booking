@@ -56,7 +56,9 @@ const BOOKING_ERRORS = {
   invalid_treatment: 'Seçilen hizmet bu işletmede bulunamadı.',
   invalid_staff: 'Seçilen kişi bu işletmede bulunamadı.',
   too_many_pending: 'Onay bekleyen 2 adet randevu talebiniz bulunmaktadır. Mevcut talepleriniz değerlendirilmeden yeni talep oluşturamazsınız.',
-  duplicate_slot: 'Bu tarih ve saat için zaten onay bekleyen bir randevu talebiniz bulunmaktadır.'
+  duplicate_slot: 'Bu tarih ve saat için zaten onay bekleyen bir randevu talebiniz bulunmaktadır.',
+  slot_taken: 'Bu saat, seçtiğiniz hizmetin süresi için uygun değil. Lütfen başka bir saat seçin.',
+  client_busy: 'Bu saatte zaten bir randevunuz var.'
 };
 
 /** Randevu talebi oluşturur; kurallara uymazsa açıklayıcı bir Error fırlatır. */

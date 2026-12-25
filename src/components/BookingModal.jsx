@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { lookupByPhone, createBookingRequest } from '../lib/clinicScope';
 import { X, Phone, ListChecks, MessageSquare, CheckCircle, AlertTriangle, UserCheck, User, Sparkles } from 'lucide-react';
 import { getClinicSchedule, isBreakSlot } from '../lib/scheduleUtils';
-import { getTreatmentAssignedStaff } from '../lib/rbacUtils';
+import { availableStaff, eligibleStaff, rowsNear, treatmentFits } from '../lib/availability';
 import { encodeSessionNotes, getClinicLocations, getSessionLocationMeta } from '../lib/sessionLocationUtils';
 import { getClinicSectorConfig } from '../lib/sectorUtils';
 
@@ -11,15 +11,27 @@ function maskFullName(name) {
   return String(name).trim().split(/\s+/).map(p => p[0] + '***').join(' ');
 }
 
-export default function BookingModal({ clinic, slot, treatments, staff = [], defaultTherapistId = '', onClose, onSuccess }) {
+export default function BookingModal({ clinic, slot, treatments, staff = [], sessions = [], sessionRequests = [], defaultTherapistId = '', onClose, onSuccess }) {
   const sector = getClinicSectorConfig(clinic);
   const availableLocations = getClinicLocations(clinic);
   const [locationType, setLocationType] = useState(() => availableLocations[0]?.id || 'klinik');
   
+  // Seçilen saatte hangi hizmet sığıyor, kim boş? (son karar sunucuda)
+  const slotContext = {
+    date: slot.date,
+    time: slot.time,
+    staff,
+    clinic,
+    treatments,
+    busyRows: rowsNear([...sessions, ...sessionRequests.filter((r) => r.status === 'bekliyor')], slot.date)
+  };
+  const fits = (treatment, therapistId = '') => treatmentFits({ ...slotContext, treatment, therapistId });
+  const freeFor = (treatment) => availableStaff({ ...slotContext, treatment });
+
   const [form, setForm] = useState({
     phone: '',
     full_name: '',
-    treatment_id: treatments[0]?.id || '',
+    treatment_id: (treatments.find((t) => fits(t, defaultTherapistId)) || treatments.find((t) => fits(t)))?.id || '',
     therapist_id: defaultTherapistId || '',
     notes: '',
   });
@@ -31,6 +43,9 @@ export default function BookingModal({ clinic, slot, treatments, staff = [], def
   const [error, setError] = useState('');
 
   const set = (k, v) => setForm(prev => ({ ...prev, [k]: v }));
+
+  const selectedTreatment = treatments.find((t) => t.id === form.treatment_id);
+  const freeIds = freeFor(selectedTreatment).map((s) => s.id);
 
   // Telefon 11 hane olduğunda sistemde var mı sessizce kontrol et
   useEffect(() => {
@@ -85,6 +100,11 @@ export default function BookingModal({ clinic, slot, treatments, staff = [], def
 
     if (staff.length > 1 && !form.therapist_id) {
       setError(`Lütfen ${sector.staffSingular.toLocaleLowerCase('tr-TR')} seçiniz.`);
+      return;
+    }
+
+    if (!fits(selectedTreatment, form.therapist_id)) {
+      setError('Bu saat, seçtiğiniz hizmetin süresi için uygun değil. Başka bir saat seçin.');
       return;
     }
 
@@ -257,23 +277,16 @@ export default function BookingModal({ clinic, slot, treatments, staff = [], def
                 value={form.treatment_id}
                 onChange={e => {
                   const newTrId = e.target.value;
-                  const tr = treatments.find(t => t.id === newTrId);
-                  const assignedIds = getTreatmentAssignedStaff(tr, clinic);
-                  const newEligible = (assignedIds && assignedIds.length > 0)
-                    ? staff.filter(s => assignedIds.includes(s.id))
-                    : staff.filter(s => s.role === 'therapist' || s.role === 'admin');
-                  let newThId = form.therapist_id;
-                  if (newThId && !newEligible.some(s => s.id === newThId)) {
-                    newThId = newEligible[0]?.id || '';
-                  }
+                  const free = freeFor(treatments.find(t => t.id === newTrId));
+                  const newThId = free.some(s => s.id === form.therapist_id) ? form.therapist_id : '';
                   setForm(prev => ({ ...prev, treatment_id: newTrId, therapist_id: newThId }));
                 }}
                 className="w-full h-11 pl-10 pr-3.5 rounded-xl border border-gray-200 text-[13px] text-gray-800 focus:outline-none focus:border-emerald-500 focus:ring-3 focus:ring-emerald-100 transition-all bg-white appearance-none cursor-pointer"
               >
                 <option value="">Seçin</option>
                 {treatments.map(t => (
-                  <option key={t.id} value={t.id}>
-                    {t.name} ({t.duration_minutes} dk) — {t.price} ₺
+                  <option key={t.id} value={t.id} disabled={!fits(t)}>
+                    {t.name} ({t.duration_minutes} dk) — {t.price} ₺{fits(t) ? '' : ' · bu saate sığmıyor'}
                   </option>
                 ))}
               </select>
@@ -295,19 +308,14 @@ export default function BookingModal({ clinic, slot, treatments, staff = [], def
                   className="w-full h-11 pl-10 pr-3.5 rounded-xl border border-gray-200 text-[13px] text-gray-800 focus:outline-none focus:border-emerald-500 focus:ring-3 focus:ring-emerald-100 transition-all bg-white appearance-none cursor-pointer"
                 >
                   <option value="">{staff.length > 1 ? `${sector.staffSingular} seçin` : 'Fark etmez'}</option>
-                  {(form.treatment_id ? (() => {
-                    const tr = treatments.find(t => t.id === form.treatment_id);
-                    const assignedIds = getTreatmentAssignedStaff(tr, clinic);
-                    if (assignedIds && assignedIds.length > 0) {
-                      const matched = staff.filter(s => assignedIds.includes(s.id));
-                      return matched.length > 0 ? matched : staff.filter(s => s.role === 'therapist' || s.role === 'admin');
-                    }
-                    return staff.filter(s => s.role === 'therapist' || s.role === 'admin');
-                  })() : staff.filter(s => s.role === 'therapist' || s.role === 'admin')).map(s => (
-                    <option key={s.id} value={s.id}>
-                      {s.full_name} ({s.title || sector.staffTitle})
-                    </option>
-                  ))}
+                  {eligibleStaff(selectedTreatment, staff, clinic).map(s => {
+                    const isFree = freeIds.includes(s.id);
+                    return (
+                      <option key={s.id} value={s.id} disabled={!isFree}>
+                        {s.full_name} ({s.title || sector.staffTitle}){isFree ? '' : ' · dolu'}
+                      </option>
+                    );
+                  })}
                 </select>
               </div>
             </div>

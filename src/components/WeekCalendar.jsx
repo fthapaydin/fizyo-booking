@@ -1,5 +1,6 @@
 import { useState, useMemo } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { rowsNear, treatmentFits } from '../lib/availability';
 import { getClinicSchedule, isBreakSlot, isDayWorkingHour, getDynamicHours } from '../lib/scheduleUtils';
 
 
@@ -27,24 +28,10 @@ function toDateStr(d) {
   return local.toISOString().split('T')[0];
 }
 
-function normalizeTime(t) {
-  return (t || '').slice(0, 5);
-}
-
 const DAY_NAMES = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
 const MONTHS = ['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
 
-function getSlotStatus(date, hour, dayKey, bookedSet, pendingSet, pastFn, schedule) {
-  if (isBreakSlot(hour, schedule)) return 'break';
-  if (!isDayWorkingHour(dayKey, hour, schedule)) return 'closed';
-  if (pastFn(date, hour)) return 'past';
-  const key = `${date}|${hour}`;
-  if (bookedSet.has(key)) return 'booked';
-  if (pendingSet.has(key)) return 'pending';
-  return 'free';
-}
-
-export default function WeekCalendar({ sessions = [], sessionRequests = [], onSlotClick, clinic }) {
+export default function WeekCalendar({ sessions = [], sessionRequests = [], treatments = [], staff = [], therapistId = '', onSlotClick, clinic }) {
   const [weekStart, setWeekStart] = useState(() => getMondayOfWeek(new Date()));
 
   const clinicSchedule = useMemo(() => getClinicSchedule(clinic), [clinic]);
@@ -66,18 +53,23 @@ export default function WeekCalendar({ sessions = [], sessionRequests = [], onSl
 
   const goToday = () => setWeekStart(getMondayOfWeek(new Date()));
 
-  const bookedSet = new Set([
-    ...sessions.map(s => `${s.session_date}|${normalizeTime(s.session_time)}`),
-    ...(sessionRequests || [])
-      .filter(r => r.status === 'onaylandi')
-      .map(r => `${r.requested_date}|${normalizeTime(r.requested_time)}`),
-  ]);
+  // Onaylanan talep zaten randevuya dönüşür; takvimi yalnızca randevular ve bekleyen talepler kaplar
+  const pending = sessionRequests.filter((r) => r.status === 'bekliyor');
 
-  const pendingSet = new Set(
-    (sessionRequests || [])
-      .filter(r => r.status === 'bekliyor')
-      .map(r => `${r.requested_date}|${normalizeTime(r.requested_time)}`)
-  );
+  // Saat, en az bir hizmet baştan sona sığıyorsa boştur
+  const fitsAny = (date, time, busyRows) => (treatments.length > 0 ? treatments : [null]).some((treatment) => (
+    treatmentFits({ date, time, treatment, staff, clinic, busyRows, treatments, therapistId })
+  ));
+
+  const getSlotStatus = (date, hour, dayKey) => {
+    if (isBreakSlot(hour, clinicSchedule)) return 'break';
+    if (!isDayWorkingHour(dayKey, hour, clinicSchedule)) return 'closed';
+    if (isPast(date, hour)) return 'past';
+    const booked = rowsNear(sessions, date);
+    if (!fitsAny(date, hour, booked)) return 'booked';
+    if (!fitsAny(date, hour, [...booked, ...rowsNear(pending, date)])) return 'pending';
+    return 'free';
+  };
 
   const isPast = (date, time) => {
     const now = new Date();
@@ -148,7 +140,7 @@ export default function WeekCalendar({ sessions = [], sessionRequests = [], onSl
 
                 {days.map((day, i) => {
                   const dateStr = toDateStr(day);
-                  const status = getSlotStatus(dateStr, hour, DAY_NAMES[i], bookedSet, pendingSet, isPast, clinicSchedule);
+                  const status = getSlotStatus(dateStr, hour, DAY_NAMES[i]);
                   const base = 'h-11 border-l border-gray-100 p-1';
 
                   if (status === 'free') {
