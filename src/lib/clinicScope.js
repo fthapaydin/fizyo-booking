@@ -9,7 +9,12 @@ import { supabase } from './supabase';
  * ve randevu talebinin tüm kontrollerini sunucuda yapar.
  */
 
+const rateLimited = () => Object.assign(
+  new Error('Kısa sürede çok fazla istek gönderildi. Lütfen biraz sonra tekrar deneyin.'), { rateLimited: true }
+);
+
 const unwrap = ({ data, error }) => {
+  if (/rate_limited/.test(error?.message) || data?.code === 'rate_limited') throw rateLimited();
   if (error) throw error;
   return data;
 };

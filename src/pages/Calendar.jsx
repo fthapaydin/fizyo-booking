@@ -293,7 +293,7 @@ function LookupModal({ clinic, sector, onClose }) {
       });
     } catch (err) {
       console.error('Sorgulama hatası:', err);
-      setSearchError('Sorgulama yapılırken bağlantı hatası oluştu. Lütfen tekrar deneyiniz.');
+      setSearchError(err.rateLimited ? err.message : 'Sorgulama yapılamadı. Bağlantınızı kontrol edip tekrar deneyin.');
     } finally {
       setLoading(false);
     }

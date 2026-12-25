@@ -5,7 +5,7 @@ import { getTreatmentAssignedStaff } from './rbacUtils';
 /** Hizmeti verebilen personel (hizmete kişi atanmamışsa hepsi). */
 export function eligibleStaff(treatment, staff, clinic) {
   const providers = staff.filter((s) => s.role === 'therapist' || s.role === 'admin');
-  const assignedIds = getTreatmentAssignedStaff(treatment, clinic);
+  const assignedIds = getTreatmentAssignedStaff(treatment);
   const matched = assignedIds.length > 0 ? staff.filter((s) => assignedIds.includes(s.id)) : [];
   return matched.length > 0 ? matched : providers;
 }
