@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { lookupByPhone, createBookingRequest } from '../lib/clinicScope';
-import { X, Phone, Stethoscope, MessageSquare, CheckCircle, AlertTriangle, UserCheck, User, Sparkles } from 'lucide-react';
+import { X, Phone, ListChecks, MessageSquare, CheckCircle, AlertTriangle, UserCheck, User, Sparkles } from 'lucide-react';
 import { getClinicSchedule, isBreakSlot } from '../lib/scheduleUtils';
 import { getTreatmentAssignedStaff } from '../lib/rbacUtils';
 import { encodeSessionNotes, getClinicLocations, getSessionLocationMeta } from '../lib/sessionLocationUtils';
@@ -174,7 +174,7 @@ export default function BookingModal({ clinic, slot, treatments, staff = [], def
           </div>
           <h2 className="text-[18px] font-semibold text-gray-900">Randevu talebi</h2>
           <p className="text-[13px] text-gray-500 mt-0.5">
-            Müsait seans saatine adınıza randevu talebi iletin.
+            Bilgilerinizi yazın, onaylandığında size haber verilir.
           </p>
         </div>
 
@@ -220,7 +220,7 @@ export default function BookingModal({ clinic, slot, treatments, staff = [], def
               </div>
             ) : (
               <p className="text-[11px] text-slate-400 mt-1.5">
-                Kayıtlı numaranızdan profiliniz otomatik tanınır.
+                Daha önce geldiyseniz aynı numarayı yazın.
               </p>
             )}
           </div>
@@ -251,7 +251,7 @@ export default function BookingModal({ clinic, slot, treatments, staff = [], def
               {sector.serviceSingular} <span className="text-red-500">*</span>
             </label>
             <div className="relative">
-              <Stethoscope size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
+              <ListChecks size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
               <select
                 required
                 value={form.treatment_id}
@@ -270,7 +270,7 @@ export default function BookingModal({ clinic, slot, treatments, staff = [], def
                 }}
                 className="w-full h-11 pl-10 pr-3.5 rounded-xl border border-gray-200 text-[13px] text-gray-800 focus:outline-none focus:border-emerald-500 focus:ring-3 focus:ring-emerald-100 transition-all bg-white appearance-none cursor-pointer"
               >
-                <option value="">Seçiniz...</option>
+                <option value="">Seçin</option>
                 {treatments.map(t => (
                   <option key={t.id} value={t.id}>
                     {t.name} ({t.duration_minutes} dk) — {t.price} ₺
@@ -294,7 +294,7 @@ export default function BookingModal({ clinic, slot, treatments, staff = [], def
                   onChange={e => set('therapist_id', e.target.value)}
                   className="w-full h-11 pl-10 pr-3.5 rounded-xl border border-gray-200 text-[13px] text-gray-800 focus:outline-none focus:border-emerald-500 focus:ring-3 focus:ring-emerald-100 transition-all bg-white appearance-none cursor-pointer"
                 >
-                  <option value="">{staff.length > 1 ? `${sector.staffSingular} seçiniz *` : 'Fark etmez'}</option>
+                  <option value="">{staff.length > 1 ? `${sector.staffSingular} seçin` : 'Fark etmez'}</option>
                   {(form.treatment_id ? (() => {
                     const tr = treatments.find(t => t.id === form.treatment_id);
                     const assignedIds = getTreatmentAssignedStaff(tr, clinic);
@@ -317,7 +317,7 @@ export default function BookingModal({ clinic, slot, treatments, staff = [], def
           {availableLocations.length > 1 && (
             <div>
               <label className="block text-[13px] font-medium text-gray-700 mb-1.5">
-                Hizmet Yeri Tercihi
+                Yer
               </label>
               <div className={`grid gap-2 ${availableLocations.length <= 2 ? 'grid-cols-2' : 'grid-cols-2 sm:grid-cols-3'}`}>
                 {availableLocations.map((loc) => {

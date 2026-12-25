@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo } from 'react';
 import WeekCalendar from '../components/WeekCalendar';
 import BookingModal from '../components/BookingModal';
 import { 
-  Activity, Clock, RefreshCw, ArrowLeft, Phone, MapPin, Stethoscope, User,
+  Activity, Clock, RefreshCw, ArrowLeft, Phone, MapPin, User,
   Mail, ShieldCheck, CheckCircle2, Heart
 } from 'lucide-react';
 import { getSessionLocation, getSessionLocationMeta } from '../lib/sessionLocationUtils';

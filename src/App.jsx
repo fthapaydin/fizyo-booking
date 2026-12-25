@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { fetchPublicClinic, fetchPublicClinics } from './lib/clinicScope';
+import { fetchPublicClinic } from './lib/clinicScope';
 import Home from './pages/Home';
 import Calendar from './pages/Calendar';
 import Success from './pages/Success';
@@ -27,35 +27,20 @@ export default function App() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const path = window.location.pathname.replace(/^\/+|\/+$/g, '').toLowerCase();
-    const clinicSlug = params.get('clinic') || (path && !['home', 'index.html', 'calendar'].includes(path) ? path : null);
+    // 'klinik': panelin eskiden paylaştığı bağlantılar
+    const clinicSlug = params.get('clinic') || params.get('klinik') || (path && !['home', 'index.html', 'calendar'].includes(path) ? path : null);
 
     const fetchInitialClinic = async () => {
       setLoadingClinic(true);
       try {
-        if (clinicSlug) {
-          const data = await fetchPublicClinic(clinicSlug);
-
-          if (data) {
-            setClinic(data);
-            setLoadingClinic(false);
-            return;
-          }
-        }
-
-        // Eğer doğrudan slug yoksa varsayılan ilk aktif kliniği al
-        const defaultClinic = (await fetchPublicClinics())[0] || null;
-
-        setClinic(defaultClinic || {
-          name: 'Fizyotim Demo Klinik',
-          phone: '0555 555 55 55',
-          city: 'İstanbul',
-          district: 'Kadıköy',
-          address: 'Merkez',
-          slug: 'demo-klinik',
-          theme_color: '#059669'
-        });
+        if (!clinicSlug) return; // Bağlantısız gelen ziyaretçi işletme listesini görür
+        const data = await fetchPublicClinic(clinicSlug);
+        // Bulunamayan bağlantı başka bir işletmeye yönlendirilmez
+        if (data) setClinic(data);
+        else setPage('404');
       } catch (err) {
-        console.error('Klinik bilgisi yüklenemedi:', err);
+        console.error('İşletme bilgisi yüklenemedi:', err);
+        setPage('error');
       } finally {
         setLoadingClinic(false);
       }
@@ -85,10 +70,24 @@ export default function App() {
     return (
       <div className="min-h-screen bg-slate-50 flex items-center justify-center">
         <div className="flex flex-col items-center gap-3">
-          <Loader2 size={32} className="text-teal-600 animate-spin" />
-          <p className="text-[13px] text-gray-500 font-medium">Fizyotim yükleniyor...</p>
+          <Loader2 size={32} className="text-emerald-600 animate-spin" />
+          <p className="text-[13px] text-gray-500 font-medium">Yükleniyor…</p>
         </div>
       </div>
+    );
+  }
+
+  if (page === 'error') {
+    return (
+      <>
+        <OfflineBanner />
+        <NotFound
+          title="Şu an bağlanamadık"
+          text="İnternetinizi kontrol edip yeniden deneyin."
+          action="Yeniden dene"
+          onGoHome={() => window.location.reload()}
+        />
+      </>
     );
   }
 
@@ -110,7 +109,7 @@ export default function App() {
     );
   }
 
-  if (page === 'calendar') {
+  if (page === 'calendar' && clinic) {
     return (
       <>
         <OfflineBanner />
