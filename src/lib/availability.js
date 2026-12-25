@@ -1,4 +1,5 @@
-import { freeStaff, slotRange } from './conflictUtils';
+import { freeStaff, slotRange, treatmentDuration } from './conflictUtils';
+import { dayKeyOf, fitsWorkingHours, getClinicSchedule } from './scheduleUtils';
 import { getTreatmentAssignedStaff } from './rbacUtils';
 
 /** Hizmeti verebilen personel (hizmete kişi atanmamışsa hepsi). */
@@ -31,6 +32,11 @@ export function treatmentFits(params) {
   }
   const free = availableStaff(params);
   return params.therapistId ? free.some((s) => s.id === params.therapistId) : free.length > 0;
+}
+
+/** Hizmet çalışma saatlerine sığıyor mu? (kapanışı ve molayı aşmaz) */
+export function withinSchedule({ date, time, treatment, clinic, treatments, schedule = getClinicSchedule(clinic) }) {
+  return fitsWorkingHours(dayKeyOf(date), time, treatmentDuration(treatment?.id, treatments), schedule);
 }
 
 /** Bir güne ve komşularına ait kayıtlar (gece yarısını aşan randevular için komşular da gerekir). */

@@ -1,8 +1,7 @@
 import { useState, useEffect } from 'react';
 import { lookupByPhone, createBookingRequest } from '../lib/clinicScope';
 import { X, Phone, ListChecks, MessageSquare, CheckCircle, AlertTriangle, UserCheck, User, Sparkles } from 'lucide-react';
-import { getClinicSchedule, isBreakSlot } from '../lib/scheduleUtils';
-import { availableStaff, eligibleStaff, rowsNear, treatmentFits } from '../lib/availability';
+import { availableStaff, eligibleStaff, rowsNear, treatmentFits, withinSchedule } from '../lib/availability';
 import { encodeSessionNotes, getClinicLocations, getSessionLocationMeta } from '../lib/sessionLocationUtils';
 import { getClinicSectorConfig } from '../lib/sectorUtils';
 
@@ -25,7 +24,9 @@ export default function BookingModal({ clinic, slot, treatments, staff = [], ses
     treatments,
     busyRows: rowsNear([...sessions, ...sessionRequests.filter((r) => r.status === 'bekliyor')], slot.date)
   };
-  const fits = (treatment, therapistId = '') => treatmentFits({ ...slotContext, treatment, therapistId });
+  const fits = (treatment, therapistId = '') => (
+    withinSchedule({ ...slotContext, treatment }) && treatmentFits({ ...slotContext, treatment, therapistId })
+  );
   const freeFor = (treatment) => availableStaff({ ...slotContext, treatment });
 
   const [form, setForm] = useState({
@@ -110,15 +111,7 @@ export default function BookingModal({ clinic, slot, treatments, staff = [], ses
 
     setSubmitting(true);
     try {
-      // 1. Mola saati kontrolü (kullanıcıya erken geri bildirim; asıl kontroller sunucuda)
-      const clinicSchedule = getClinicSchedule(clinic);
-      if (isBreakSlot(slot.time, clinicSchedule)) {
-        setError(`Seçtiğiniz saat mola saatine denk geliyor. Lütfen başka bir saat seçiniz.`);
-        setSubmitting(false);
-        return;
-      }
-
-      // 2. Geçmiş tarih ve saat kontrolü
+      // Geçmiş tarih ve saat kontrolü
       const slotDateTime = new Date(`${slot.date}T${slot.time}`);
       if (slotDateTime <= new Date()) {
         setError('Geçmiş bir tarih veya saat için randevu talebi oluşturulamaz.');
@@ -126,7 +119,7 @@ export default function BookingModal({ clinic, slot, treatments, staff = [], ses
         return;
       }
 
-      // 3. Talep sunucuda oluşturulur: müşteri kaydı, bekleyen talep sınırı,
+      // Talep sunucuda oluşturulur: müşteri kaydı, bekleyen talep sınırı,
       //    aynı slot kontrolü ve personel/hizmetin bu işletmeye ait olması orada denetlenir.
       const locMeta = getSessionLocationMeta(locationType, clinic);
       const finalNotes = encodeSessionNotes(form.notes, locationType, locMeta?.label);
